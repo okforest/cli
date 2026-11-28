@@ -1,5 +1,13 @@
 # @okforest/validate
 
+## 0.20.1
+
+### Patch Changes
+
+- 7d5cd69: Diagram checks support D2 0.2: `@okforest/validate`'s optional peer `@d2lang/d2` is now `^0.2.0`, so installing the latest D2 alongside the CLI (`npx -p okforest -p @d2lang/d2 -p mermaid okforest validate .`) no longer warns about a peer it doesn't match. Its other optional peer, `mermaid`, is now `^12.4.0`.
+- Updated dependencies [7d5cd69]
+  - @okforest/okf@0.20.1
+
 ## 0.20.0
 
 ### Minor Changes
