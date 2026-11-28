@@ -205,6 +205,21 @@ describe("okf/frontmatter and okf/type", () => {
   })
 })
 
+describe("okf/index-entries", () => {
+  it("flags a page listed twice in one list, but not under two headings or at two anchors", async () => {
+    expect(
+      await only("okf/index-entries", {
+        "ops/index.md":
+          "# Ops\n\n* [Meetings](meetings.md) - When we meet.\n* [Tools](tools.md) - What we use.\n* [Tools](./tools.md) - Ours.\n\n## By topic\n\n* [Tools](tools.md) - What we use.\n* [Setup](tools.md#setup) - Getting started.\n",
+        "ops/meetings.md": concept(),
+        "ops/tools.md": concept(),
+      }),
+    ).toEqual([
+      "ops/index.md:5:3 warning okf/index-entries This list has an entry for `./tools.md` already, on line 4: list each page once.",
+    ])
+  })
+})
+
 describe("okf/index-scope", () => {
   it("accepts entries within the directory, deeper ones, absolute ones, and other sites", async () => {
     expect(

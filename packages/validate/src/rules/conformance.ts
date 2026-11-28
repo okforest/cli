@@ -120,7 +120,7 @@ export const indexEntries: Rule = {
   id: "okf/index-entries",
   severity: "warning",
   description:
-    "index.md lists its directory as `* [Title](path) - description` entries under headings (OKF §8).",
+    "index.md lists its directory as `* [Title](path) - description` entries under headings (OKF §8), each once in a list.",
   checkFile(index, { outline, report }) {
     if (index.kind !== "index") return
     const items = topLevelItems(index)
@@ -144,6 +144,31 @@ export const indexEntries: Rule = {
           line: item.position?.start.line ?? 1,
           column: item.position?.start.column ?? 1,
           message: "Index entries should start with a link: `* [Title](path) - description`.",
+        })
+      }
+    }
+    // A page listed twice in one list, as an edit that adds an entry a tool
+    // also wrote leaves it. Under two headings it can be meant.
+    const leads = new Map(index.links.map((link) => [`${link.line}:${link.column}`, link]))
+    for (const list of index.ast.children.filter((node): node is List => node.type === "list")) {
+      const seen = new Map<string, number>()
+      for (const item of list.children) {
+        const first = item.children[0]
+        const start = (first?.type === "paragraph" ? first.children[0] : undefined)?.position?.start
+        const link = start && leads.get(`${start.line}:${start.column}`)
+        if (link?.kind !== "internal" || link.resolved === undefined) continue
+        const hash = link.target.indexOf("#")
+        const key = `${link.resolved}${hash === -1 ? "" : link.target.slice(hash)}`
+        const earlier = seen.get(key)
+        if (earlier === undefined) {
+          seen.set(key, link.line)
+          continue
+        }
+        report({
+          file: index.path,
+          line: link.line,
+          column: link.column,
+          message: `This list has an entry for \`${link.target}\` already, on line ${earlier}: list each page once.`,
         })
       }
     }
