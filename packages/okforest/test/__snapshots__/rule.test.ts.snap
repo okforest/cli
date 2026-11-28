@@ -66,7 +66,7 @@ exports[`okforest rule > lists every rule without one 1`] = `
   okf/footnote-source           warning  In a concept that has \`sources\` with \`id\`s, every footnote label matches one of them (OKF §5.1 per-claim attribution).
   okf/frontmatter               error    Frontmatter blocks parse as YAML, and under OKF 0.2 every concept starts with one (OKF §4, §11).
   okf/generated                 error    \`generated\` is a mapping with a required \`by\` actor (OKF §5.2).
-  okf/index-entries             warning  index.md lists its directory as \`* [Title](path) - description\` entries under headings (OKF §8).
+  okf/index-entries             warning  index.md lists its directory as \`* [Title](path) - description\` entries under headings (OKF §8), each once in a list.
   okf/index-frontmatter         error    index.md files carry no frontmatter, except the bundle-root index.md: \`okf_version\`, and from OKF 0.3 the bundle's \`title\`, \`description\`, \`license\`, and extension keys (OKF §8, §12).
   okf/index-scope               warning  index.md lists its own directory's contents (OKF §8): each entry points within the directory.
   okf/legacy-v01                info     Flags OKF v0.1 conventions superseded in v0.2: \`timestamp\` and a body \`# Citations\` list (OKF Appendix B).
