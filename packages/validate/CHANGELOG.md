@@ -1,5 +1,13 @@
 # @okforest/validate
 
+## 0.20.2
+
+### Patch Changes
+
+- 1541c47: `okf/index-entries` now also warns when one list in an `index.md` has two entries for the same page, as an edit that adds an entry a tool also wrote leaves it. The same page under two headings (two lists), or at two anchors, isn't reported.
+- Updated dependencies [1541c47]
+  - @okforest/okf@0.20.2
+
 ## 0.20.1
 
 ### Patch Changes
