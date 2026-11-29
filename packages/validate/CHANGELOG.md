@@ -1,5 +1,12 @@
 # @okforest/validate
 
+## 0.20.3
+
+### Patch Changes
+
+- 4126b0f: `okforest/claude-md`'s explanation links OKForest's AI drafting where the docs now describe it, on the App's Changing a tree page.
+- @okforest/okf@0.20.3
+
 ## 0.20.2
 
 ### Patch Changes

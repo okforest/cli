@@ -1,5 +1,13 @@
 # okforest
 
+## 0.20.3
+
+### Patch Changes
+
+- Updated dependencies [4126b0f]
+  - @okforest/validate@0.20.3
+  - @okforest/okf@0.20.3
+
 ## 0.20.2
 
 ### Patch Changes
