@@ -187,14 +187,14 @@ catalogs:
       specifier: 2.6.9
       version: 2.6.9
     '@cfworker/json-schema':
-      specifier: ^4.1.6
-      version: 4.1.6
+      specifier: ^4.1.7
+      version: 4.1.7
     '@changesets/cli':
       specifier: ^3.1.0
       version: 3.1.0
     '@d2lang/d2':
-      specifier: ^0.2.0
-      version: 0.2.0
+      specifier: ^0.3.0
+      version: 0.3.0
     '@types/mdast':
       specifier: ^4.0.4
       version: 4.0.4
@@ -321,14 +321,14 @@ importers:
     dependencies:
       '@cfworker/json-schema':
         specifier: 'catalog:'
-        version: 4.1.6
+        version: 4.1.7
       '@okforest/okf':
         specifier: workspace:*
         version: link:../okf
     devDependencies:
       '@d2lang/d2':
         specifier: 'catalog:'
-        version: 0.2.0
+        version: 0.3.0
       '@types/mdast':
         specifier: 'catalog:'
         version: 4.0.4
@@ -452,8 +452,8 @@ packages:
   '@braintree/sanitize-url@7.1.2':
     resolution: {integrity: sha512-jigsZK+sMF/cuiB7sERuo9V7N9jx+dhmHHnQyDSVdpZwVutaBu7WvNYqMDLSgFgfB30n452TP3vjDAvFC973mA==}
 
-  '@cfworker/json-schema@4.1.6':
-    resolution: {integrity: sha512-YzVGTHXf4bzlyAL5KAvHYCdNbbt6zM5cYkAgxqxQPDQM6aZ4ShIIN5yJ+6q7YeonnevxT8k/LmD2tJi/jOiKkg==}
+  '@cfworker/json-schema@4.1.7':
+    resolution: {integrity: sha512-X/SpuO5UlfOsqkKSBKSlBUjp7oO22MspkhhqeaoU8aKOF6m8SR5Lue0kX/jujURN4xEvHa0ntWA2V3/DmXqN6w==}
 
   '@changesets/apply-release-plan@8.2.0':
     resolution: {integrity: sha512-ZtItaDXkswepcTn4U8smOs66iRvsIzqhTLAe3YmMA7rgmqr2DYsIFk83PZP8mbjGRtDQS8FQLskYwle17VLA7A==}
@@ -539,8 +539,8 @@ packages:
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
 
-  '@d2lang/d2@0.2.0':
-    resolution: {integrity: sha512-jYPttXCdUxYCwSGLZ7ipBxaLWftjvpfUoXnKM+k7DSDs/2DBG4SpedUE3NTKfWas0ppAqqSEXJyySlpViZ858w==}
+  '@d2lang/d2@0.3.0':
+    resolution: {integrity: sha512-mG414SN8Xde3dmABoOaQGsxznp2W1Y5ScFI8NNASwUjMeVEo6/uZKRirv/pWV+Wa3tKLP5VWtLm2+3DRNKYEvg==}
     hasBin: true
 
   '@emnapi/core@2.0.0-beta.2':
@@ -2205,7 +2205,7 @@ snapshots:
 
   '@braintree/sanitize-url@7.1.2': {}
 
-  '@cfworker/json-schema@4.1.6': {}
+  '@cfworker/json-schema@4.1.7': {}
 
   '@changesets/apply-release-plan@8.2.0':
     dependencies:
@@ -2340,7 +2340,7 @@ snapshots:
       fast-wrap-ansi: 0.2.2
       sisteransi: 2.0.0
 
-  '@d2lang/d2@0.2.0': {}
+  '@d2lang/d2@0.3.0': {}
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:

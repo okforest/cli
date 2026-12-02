@@ -7,10 +7,10 @@ packages:
 catalog:
   # Exact, not caret, per https://biomejs.dev/internals/versioning/.
   "@biomejs/biome": 2.6.9
-  "@cfworker/json-schema": ^4.1.6
+  "@cfworker/json-schema": ^4.1.7
   "@changesets/cli": ^3.1.0
   # Optional peers of @okforest/validate (diagram syntax checks); dev-only here.
-  "@d2lang/d2": ^0.2.0
+  "@d2lang/d2": ^0.3.0
   "@types/mdast": ^4.0.4
   # The oldest Node the packages support (engines: >=22), so typecheck refuses
   # an API newer Node added; devEngines runs builds and tests on Node 22 too.
