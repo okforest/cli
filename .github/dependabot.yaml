@@ -11,6 +11,10 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 1
+    ignore:
+      # The packages support Node >=22 (engines), so @types/node stays on 22.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     # One PR a week; merging it publishes nothing until a changeset ships it.
     groups:
       npm:
