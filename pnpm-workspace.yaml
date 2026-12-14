@@ -6,11 +6,11 @@ packages:
 # time. `catalogMode: strict` (below) keeps it that way.
 catalog:
   # Exact, not caret, per https://biomejs.dev/internals/versioning/.
-  "@biomejs/biome": 2.6.10
+  "@biomejs/biome": 2.6.11
   "@cfworker/json-schema": ^4.1.8
-  "@changesets/cli": ^3.1.0
+  "@changesets/cli": ^3.2.0
   # Optional peers of @okforest/validate (diagram syntax checks); dev-only here.
-  "@d2lang/d2": ^0.3.0
+  "@d2lang/d2": ^0.4.0
   "@types/mdast": ^4.0.4
   # The oldest Node the packages support (engines: >=22), so typecheck refuses
   # an API newer Node added; devEngines runs builds and tests on Node 22 too.
@@ -22,7 +22,7 @@ catalog:
   mdast-util-gfm-footnote: ^2.1.0
   mermaid: ^12.4.1
   micromark-extension-gfm-footnote: ^2.1.0
-  tsdown: ^0.23.8
+  tsdown: ^0.23.10
   turbo: ^2.11.14
   typescript: ^7.0.2
   vitest: ^5.1.2
@@ -45,3 +45,9 @@ minimumReleaseAgeExclude:
 # none are needed today (the tsdown/vitest toolchain ships prebuilt binaries).
 # Add an entry, with a comment saying why, only when an install requires it.
 allowBuilds: {}
+
+# What dependencies may do beyond their code (pnpm approve). tsdown offers an
+# agent skill; none are installed into this repository.
+permissions:
+  tsdown:
+    skills: false
