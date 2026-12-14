@@ -1,5 +1,12 @@
 # @okforest/okf
 
+## 0.20.5
+
+### Patch Changes
+
+- 7e465f5: Diagram checks support D2 0.4: `@okforest/validate`'s optional peer `@d2lang/d2` is now `^0.4.0`, so installing the latest D2 alongside the CLI (`npx -p okforest -p @d2lang/d2 -p mermaid okforest validate .`) no longer warns about a peer it doesn't match.
+- 59a600c: Each rule's documentation (`ruleDocs`) has a `title`: what it checks in a few words, such as `okf/broken-link`'s "Links point at files that exist", at most `RULE_TITLE_CHARS` (45) characters. The rule pages at okforest.ai use it in their titles.
+
 ## 0.20.4
 
 ### Patch Changes
