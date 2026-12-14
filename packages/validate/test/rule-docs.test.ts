@@ -1,4 +1,4 @@
-import { defaultRules, ruleDocs } from "../src/index.js"
+import { defaultRules, RULE_TITLE_CHARS, ruleDocs } from "../src/index.js"
 import { validateFiles } from "./helpers.js"
 
 // Every documented example must break its rule exactly as its page says, and
@@ -14,6 +14,17 @@ describe("rule docs", () => {
   it("documents only rules that exist", () => {
     const ids = new Set(defaultRules.map((rule) => rule.id))
     expect(Object.keys(ruleDocs).filter((id) => !ids.has(id))).toEqual([])
+  })
+
+  it("documents every rule", () => {
+    expect(defaultRules.map((rule) => rule.id).filter((id) => !ruleDocs[id])).toEqual([])
+  })
+
+  it.each(Object.entries(ruleDocs))("%s: the title is a few words, with no period", (_, docs) => {
+    expect(docs.title.length).toBeGreaterThan(0)
+    expect(docs.title.length).toBeLessThanOrEqual(RULE_TITLE_CHARS)
+    expect(docs.title).toBe(docs.title.trim())
+    expect(docs.title).not.toMatch(/[.\n]$/)
   })
 
   it.each(Object.entries(ruleDocs))("%s: the example fails as shown", async (id, docs) => {
