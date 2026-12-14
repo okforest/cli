@@ -28,6 +28,10 @@
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
     },
+    "./frontmatter": {
+      "types": "./dist/frontmatter.d.mts",
+      "default": "./dist/frontmatter.mjs"
+    },
     "./settings.schema.json": "./schemas/settings.schema.json"
   },
   "files": [
