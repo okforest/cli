@@ -52,6 +52,23 @@ await validate(tree, {
 })
 ```
 
+A concept's frontmatter can be checked against its type's JSON Schema
+(`.okforest/types/<type>.schema.json`) before it's a file, as
+`okforest/type-schema` checks it: a form editing a concept can show each
+finding beside its field. `@okforest/validate/frontmatter` has only this,
+without the other rules, so it stays small in a browser:
+
+```ts
+import { checkFrontmatter } from "@okforest/validate/frontmatter"
+
+for (const f of checkFrontmatter(schema, { type: "Customer", segment: "wholesale" }, "Customer")) {
+  console.log(f.path.join("."), f.message) // segment `segment` must be one of `retail`, `b2b` (got `wholesale`).
+}
+```
+
+Each finding's `path` is the key it's about; `missing` marks a key the
+frontmatter lacks.
+
 `toReport(result, { tool, path })` wraps a result as the versioned JSON
 document that `okforest validate --format json` prints (`schemaVersion: 1`),
 so other tools can produce and consume the same format. Each finding in it
