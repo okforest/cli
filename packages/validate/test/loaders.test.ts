@@ -114,12 +114,29 @@ describe("diagram loaders", () => {
     ])
   })
 
-  it("reports Mermaid failing in itself as unchecked", async () => {
+  it("reports a mistake without a position at the diagram's first line", async () => {
+    const { load } = failing({ code: "SEMANTIC", shortMessage: "Duplicate participant `A`." })
+    const result = await validateFiles({ "a.md": OOPS }, { diagrams: { mermaid: load } })
+    expect(diagramFindings(result.findings)).toEqual([
+      "a.md:8:1 error okforest/mermaid-syntax Mermaid syntax error: Duplicate participant `A`.",
+    ])
+  })
+
+  // A custom loader's Mermaid may throw anything; only a MermaidError says
+  // what's wrong with the diagram.
+  it.each([
+    [
+      new TypeError("Cannot read properties of undefined (reading 'x')\n    at parse"),
+      "Cannot read properties of undefined (reading 'x')",
+    ],
+    ["out of memory", "out of memory"],
+    [null, "null"],
+  ])("reports Mermaid failing in itself as unchecked: %s", async (thrown, reason) => {
     const module: MermaidModule = {
       default: {
         initialize: vi.fn(),
         parse: async () => {
-          throw new TypeError("Cannot read properties of undefined (reading 'x')\n    at parse")
+          throw thrown
         },
       },
     }
@@ -128,7 +145,7 @@ describe("diagram loaders", () => {
       { diagrams: { mermaid: async () => module } },
     )
     expect(diagramFindings(result.findings)).toEqual([
-      "a.md:7:1 info okforest/diagram-unchecked Mermaid diagram not checked: Mermaid failed: Cannot read properties of undefined (reading 'x')",
+      `a.md:7:1 info okforest/diagram-unchecked Mermaid diagram not checked: Mermaid failed: ${reason}`,
     ])
   })
 
