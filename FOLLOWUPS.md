@@ -2,9 +2,8 @@
 
 The planning doc for this repository; move items to GitHub Issues as the
 project matures. Deferred items, each with the trigger to re-evaluate it, are
-already [issues](https://github.com/okforest/cli/issues): SARIF output (#9),
-and removing `skipLibCheck` once mermaid declares `type-fest` (#10, blocked
-upstream).
+already [issues](https://github.com/okforest/cli/issues), such as SARIF
+output (#9).
 
 ## Release
 
