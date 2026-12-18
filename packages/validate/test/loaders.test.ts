@@ -71,53 +71,66 @@ describe("diagram loaders", () => {
     ])
   })
 
-  it("uses a custom Mermaid loader", async () => {
+  /** A Mermaid whose parse fails as Mermaid 13's does, with a `MermaidError`. */
+  const failing = (failure: object) => {
     const initialize = vi.fn()
     const module: MermaidModule = {
       default: {
         initialize,
         parse: async (source) => {
-          if (source.includes("oops"))
-            throw new Error("Parse error on line 2:\n...\nExpecting 'NODE', got 'EOF'")
+          if (source.includes("oops")) throw Object.assign(new Error("Error at line 2…"), failure)
           return {}
         },
       },
     }
+    return { initialize, load: async () => module }
+  }
+  const OOPS = concept("", "```mermaid\ngraph TD\n  oops\n```")
+
+  it("uses a custom Mermaid loader, reporting a mistake at its line and column", async () => {
+    const { initialize, load } = failing({
+      code: "SYNTAX",
+      shortMessage: "Expected a node id, got the end of the text.",
+      line: 2,
+      column: 7,
+    })
+    const result = await validateFiles({ "a.md": OOPS }, { diagrams: { mermaid: load } })
+    expect(diagramFindings(result.findings)).toEqual([
+      "a.md:9:7 error okforest/mermaid-syntax Mermaid syntax error: Expected a node id, got the end of the text.",
+    ])
+    expect(initialize).toHaveBeenCalledWith({ startOnLoad: false })
+  })
+
+  it("reports a diagram over Mermaid's limits as unchecked, in Mermaid's words", async () => {
+    const { load } = failing({
+      code: "LIMIT",
+      shortMessage: "Subgraphs are nested 101 deep here, over the limit of 100.",
+      line: 1,
+      column: 1,
+    })
+    const result = await validateFiles({ "a.md": OOPS }, { diagrams: { mermaid: load } })
+    expect(diagramFindings(result.findings)).toEqual([
+      "a.md:7:1 info okforest/diagram-unchecked Mermaid diagram not checked: Subgraphs are nested 101 deep here, over the limit of 100.",
+    ])
+  })
+
+  it("reports Mermaid failing in itself as unchecked", async () => {
+    const module: MermaidModule = {
+      default: {
+        initialize: vi.fn(),
+        parse: async () => {
+          throw new TypeError("Cannot read properties of undefined (reading 'x')\n    at parse")
+        },
+      },
+    }
     const result = await validateFiles(
-      { "a.md": concept("", "```mermaid\ngraph TD\n  oops\n```") },
+      { "a.md": OOPS },
       { diagrams: { mermaid: async () => module } },
     )
     expect(diagramFindings(result.findings)).toEqual([
-      "a.md:9:1 error okforest/mermaid-syntax Mermaid syntax error: Parse error on line 2: Expecting 'NODE', got 'EOF'",
+      "a.md:7:1 info okforest/diagram-unchecked Mermaid diagram not checked: Mermaid failed: Cannot read properties of undefined (reading 'x')",
     ])
-    expect(initialize).toHaveBeenCalledWith({ startOnLoad: false, logLevel: "fatal" })
   })
-
-  it.each([
-    "DOMPurify.addHook is not a function",
-    // The GitHub Action's bundle renames DOMPurify.
-    "purify_default.addHook is not a function",
-    "dompurify_1.default.sanitize is not a function",
-  ])(
-    "reports a diagram Mermaid can't parse without a browser as unchecked: %s",
-    async (message) => {
-      const module: MermaidModule = {
-        default: {
-          initialize: vi.fn(),
-          parse: async () => {
-            throw new TypeError(message)
-          },
-        },
-      }
-      const result = await validateFiles(
-        { "a.md": concept("", "```mermaid\nflowchart TD\n  A --> B\n```") },
-        { diagrams: { mermaid: async () => module } },
-      )
-      expect(diagramFindings(result.findings)).toEqual([
-        "a.md:7:1 info okforest/diagram-unchecked Mermaid diagram not checked: Mermaid's parser for this diagram type needs a browser and cannot run here.",
-      ])
-    },
-  )
 
   it("falls back to the default loader for a language given as undefined", async () => {
     const result = await validateFiles(

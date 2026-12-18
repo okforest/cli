@@ -209,13 +209,13 @@ exports[`rule fixtures > okforest/d2-syntax 1`] = `
 
 exports[`rule fixtures > okforest/diagram-unchecked 1`] = `
 [
-  "diagram.md:7:1 info okforest/diagram-unchecked Mermaid diagram not checked: Mermaid's parser for this diagram type needs a browser and cannot run here.",
+  "diagram.md:9:1 info okforest/diagram-unchecked Mermaid diagram not checked: Subgraphs are nested 101 deep here, over the limit of 100. The limit is set by the page or app that renders the diagram.",
 ]
 `;
 
 exports[`rule fixtures > okforest/mermaid-syntax 1`] = `
 [
-  "diagram.md:14:1 error okforest/mermaid-syntax Mermaid syntax error: Parse error on line 3: Expecting 'AMP', 'COLON', 'PIPE', 'TESTSTR', ..., got 'EOF'",
+  "diagram.md:14:8 error okforest/mermaid-syntax Mermaid syntax error: Expected a node id, got the end of the text.",
 ]
 `;
 

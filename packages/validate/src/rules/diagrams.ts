@@ -48,10 +48,15 @@ async function importPeer<T>(
     return (await load()) as T
   } catch (error) {
     if (!isMissingModule(error)) throw error
-    const name = language === "d2" ? "D2" : "Mermaid"
-    return {
-      unavailable: `Install \`${PACKAGES[language]}\` alongside okforest to check ${name} syntax.`,
-    }
+    return peerMissing(language)
+  }
+}
+
+/** Why a language's diagrams aren't checked when its package isn't installed. */
+export function peerMissing(language: Language): Unavailable {
+  const name = language === "d2" ? "D2" : "Mermaid"
+  return {
+    unavailable: `Install \`${PACKAGES[language]}\` alongside okforest to check ${name} syntax.`,
   }
 }
 
@@ -117,7 +122,7 @@ function d2Errors(error: unknown): Located[] {
 }
 
 function mermaidEngine({ default: mermaid }: MermaidModule): Engine {
-  mermaid.initialize({ startOnLoad: false, logLevel: "fatal" })
+  mermaid.initialize({ startOnLoad: false })
   return {
     check: async (source) => {
       try {
@@ -131,32 +136,31 @@ function mermaidEngine({ default: mermaid }: MermaidModule): Engine {
   }
 }
 
+/** What Mermaid says is wrong with a diagram: its `MermaidError`. */
+interface MermaidFailure {
+  code?: unknown
+  shortMessage?: unknown
+  line?: unknown
+  column?: unknown
+}
+
+/** The codes of a mistake in the diagram itself. Any other (a limit the
+ * diagram goes over, which the app that draws it sets, or a failure of
+ * Mermaid's own) means it couldn't be checked. */
+const MISTAKES = new Set(["SYNTAX", "SEMANTIC", "UNSUPPORTED_DIAGRAM"])
+
 function mermaidErrors(error: unknown): Located[] {
-  const text = error instanceof Error ? error.message : String(error)
-  // Some diagram types (flowchart, pie, gitGraph, architecture, ...) sanitize
-  // with DOMPurify while parsing, which needs a browser DOM that Node lacks.
-  // Without one, DOMPurify has no methods. Match its method names as well as
-  // its name: a bundler may rename `DOMPurify` (the GitHub Action's bundle
-  // reports "purify_default.addHook is not a function").
-  if (
-    /DOMPurify|\b(?:addHook|removeHooks?|removeAllHooks|sanitize) is not a function|document is not defined|window is not defined/.test(
-      text,
-    )
-  ) {
-    throw new Unchecked(
-      "Mermaid's parser for this diagram type needs a browser and cannot run here.",
-    )
+  const { code, shortMessage, line, column } = (error ?? {}) as MermaidFailure
+  if (typeof shortMessage !== "string") {
+    const text = error instanceof Error ? error.message : String(error)
+    throw new Unchecked(`Mermaid failed: ${text.split("\n")[0]}`)
   }
-  const lines = text.split("\n").map((l) => l.trim())
-  const detail = lines
-    .filter((l, i) => i === 0 || /^Expecting/.test(l))
-    .map((l) => l.replace(/^(Expecting (?:'[^']*', ){4})(?:'[^']*', )+/, "$1..., "))
-  const position = /line (\d+)(?:,? column (\d+))?/i.exec(text)
+  if (!MISTAKES.has(String(code))) throw new Unchecked(shortMessage)
   return [
     {
-      line: position ? Number(position[1]) : 1,
-      column: position?.[2] ? Number(position[2]) : 1,
-      message: detail.join(" ").replace(/:$/, ""),
+      line: typeof line === "number" ? line : 1,
+      column: typeof column === "number" ? column : 1,
+      message: shortMessage,
     },
   ]
 }

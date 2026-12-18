@@ -1,14 +1,21 @@
-import { defaultRules, RULE_TITLE_CHARS, ruleDocs } from "../src/index.js"
+import { defaultRules, RULE_TITLE_CHARS, type RuleExample, ruleDocs } from "../src/index.js"
+import { peerMissing } from "../src/rules/diagrams.js"
 import { validateFiles } from "./helpers.js"
 
 // Every documented example must break its rule exactly as its page says, and
 // its fix must leave the tree with no findings at all. An example of a rule
 // that applies only to OKF 0.2 declares 0.2 on purpose, so the warning that
 // 0.3 is current is left to that rule's own example.
-const options = (id: string) =>
-  id === "okforest/okf-version-current"
+// Diagram tools an example says aren't installed are missing, as they are
+// for `npx okforest` without them.
+const options = (id: string, { without = [] }: RuleExample) => ({
+  ...(id === "okforest/okf-version-current"
     ? {}
-    : { severity: { "okforest/okf-version-current": "off" as const } }
+    : { severity: { "okforest/okf-version-current": "off" as const } }),
+  diagrams: Object.fromEntries(
+    without.map((language) => [language, async () => peerMissing(language)]),
+  ),
+})
 
 describe("rule docs", () => {
   it("documents only rules that exist", () => {
@@ -29,7 +36,7 @@ describe("rule docs", () => {
 
   it.each(Object.entries(ruleDocs))("%s: the example fails as shown", async (id, docs) => {
     const { file, fails, findings, context = {} } = docs.example
-    const result = await validateFiles({ ...context, [file]: fails }, options(id))
+    const result = await validateFiles({ ...context, [file]: fails }, options(id, docs.example))
     expect(
       result.findings.map(
         (f) => `${f.ruleId} ${f.file} ${f.line ?? "-"}:${f.column ?? "-"} ${f.message}`,
@@ -40,7 +47,10 @@ describe("rule docs", () => {
   const fixable = Object.entries(ruleDocs).filter(([, docs]) => docs.example.fixed !== undefined)
   it.each(fixable)("%s: the fix passes", async (id, docs) => {
     const { file, fixed, fixedFile = file, context = {} } = docs.example
-    const result = await validateFiles({ ...context, [fixedFile]: fixed }, options(id))
+    const result = await validateFiles(
+      { ...context, [fixedFile]: fixed },
+      options(id, docs.example),
+    )
     expect(result.findings).toEqual([])
   })
 })

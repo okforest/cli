@@ -20,7 +20,7 @@ catalog:
   ajv: ^8.20.0
   mdast-util-from-markdown: ^2.1.0
   mdast-util-gfm-footnote: ^2.1.0
-  mermaid: ^12.4.1
+  mermaid: ^13.0.0
   micromark-extension-gfm-footnote: ^2.1.0
   tsdown: ^0.23.10
   turbo: ^2.11.14

@@ -17,12 +17,6 @@ upstream).
 
 ## Validation
 
-- **Remaining Mermaid diagram types.** `mermaid.parse()` runs in Node for
-  flowcharts, sequence diagrams, and the other Jison-based types, but the
-  Langium-based ones (pie, gitGraph, info, packet, architecture, radar,
-  treemap) call DOMPurify and need a DOM, so they are reported as
-  `okforest/diagram-unchecked`. Check them with `@mermaid-js/parser` directly
-  (MIT, no DOM), or a minimal DOMPurify shim.
 - **Rule configuration.** Per-tree severity overrides in
   `.okforest/settings.yaml` (the library already accepts `severity` overrides),
   plus CLI flags such as `--max-warnings` and `--rule <id>=off`.
