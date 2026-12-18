@@ -33,6 +33,8 @@ export interface RuleExample {
   fixedFile?: string
   /** The tree's other files, not shown (its index, a linked concept). */
   context?: Readonly<Record<string, string>>
+  /** Diagram tools that aren't installed when it's checked. */
+  without?: readonly ("d2" | "mermaid")[]
 }
 
 /** The longest a rule's title may be, so its page's title, after the rule's
@@ -1028,9 +1030,7 @@ flowchart LR
   warehouse -->
 \`\`\``,
       ),
-      findings: [
-        "12:1 Mermaid syntax error: Parse error on line 4: Expecting 'AMP', 'COLON', 'PIPE', 'TESTSTR', ..., got 'EOF'",
-      ],
+      findings: ["12:16 Mermaid syntax error: Expected a node id, got the end of the text."],
       fixed: churn(
         "",
         `How a cancellation reaches the churn report:
@@ -1047,7 +1047,7 @@ flowchart LR
 
   "okforest/diagram-unchecked": {
     title: "Diagrams it couldn't check",
-    why: `A diagram's syntax couldn't be checked here, so this is only a note: the diagram may be fine. It happens when the diagram tool isn't installed alongside the CLI (\`npx -p okforest -p @d2lang/d2 -p mermaid okforest validate .\` installs both; see [diagram checks](${SITE}/docs/cli/#diagram-checks)), or for the Mermaid diagram types whose parser needs a browser, such as pie charts and git graphs. There is nothing to fix: check those diagrams by viewing them.`,
+    why: `A diagram's syntax couldn't be checked here, so this is only a note: the diagram may be fine. It happens when the diagram tool isn't installed alongside the CLI (\`npx -p okforest -p @d2lang/d2 -p mermaid okforest validate .\` installs both; see [diagram checks](${SITE}/docs/cli/#diagram-checks)), or when a Mermaid diagram goes over one of the limits Mermaid sets on what it draws, such as subgraphs nested over 100 deep. There is nothing to fix: check those diagrams by viewing them.`,
     example: {
       file: "churn.md",
       fails: churn(
@@ -1062,9 +1062,10 @@ pie title Reasons for cancelling
 \`\`\``,
       ),
       findings: [
-        "9:1 Mermaid diagram not checked: Mermaid's parser for this diagram type needs a browser and cannot run here.",
+        "9:1 Mermaid diagram not checked: Install `mermaid` alongside okforest to check Mermaid syntax.",
       ],
       context: { "index.md": rootIndex(CHURN_ENTRY) },
+      without: ["mermaid"],
     },
   },
 }

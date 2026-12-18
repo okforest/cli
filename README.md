@@ -88,9 +88,10 @@ Install them alongside `okforest` to enable the checks:
 npx -p okforest -p @d2lang/d2 -p mermaid okforest validate .
 ```
 
-Without them, diagram blocks are reported as not checked (`info`). Some
-Mermaid diagram types (pie, gitGraph, and others) need a browser to parse and
-are also reported as not checked.
+Without them, diagram blocks are reported as not checked (`info`). Mermaid
+checks need Mermaid 13 or later, which parses every diagram type without a
+browser; a diagram over one of Mermaid's limits (such as subgraphs nested over
+100 deep) is reported as not checked too.
 
 ### In GitHub Actions
 

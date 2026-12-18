@@ -2,9 +2,8 @@
 
 The planning doc for this repository; move items to GitHub Issues as the
 project matures. Deferred items, each with the trigger to re-evaluate it, are
-already [issues](https://github.com/okforest/cli/issues): SARIF output (#9),
-and removing `skipLibCheck` once mermaid declares `type-fest` (#10, blocked
-upstream).
+already [issues](https://github.com/okforest/cli/issues), such as SARIF
+output (#9).
 
 ## Release
 
@@ -17,12 +16,6 @@ upstream).
 
 ## Validation
 
-- **Remaining Mermaid diagram types.** `mermaid.parse()` runs in Node for
-  flowcharts, sequence diagrams, and the other Jison-based types, but the
-  Langium-based ones (pie, gitGraph, info, packet, architecture, radar,
-  treemap) call DOMPurify and need a DOM, so they are reported as
-  `okforest/diagram-unchecked`. Check them with `@mermaid-js/parser` directly
-  (MIT, no DOM), or a minimal DOMPurify shim.
 - **Rule configuration.** Per-tree severity overrides in
   `.okforest/settings.yaml` (the library already accepts `severity` overrides),
   plus CLI flags such as `--max-warnings` and `--rule <id>=off`.
