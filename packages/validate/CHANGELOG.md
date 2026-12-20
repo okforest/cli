@@ -1,5 +1,16 @@
 # @okforest/validate
 
+## 0.22.0
+
+### Minor Changes
+
+- 87face6: The `diagrams.mermaid.renderer` setting is gone: OKForest now always draws Mermaid diagrams with Mermaid itself. `okforest/settings` no longer checks `diagrams`, and `okforest/settings-keys` warns that it's an unknown setting, so remove it from `.okforest/settings.yaml`. `@okforest/okf` drops `TreeSettings.diagrams`, `DiagramSettings`, `MermaidRenderer`, and `MERMAID_RENDERERS`.
+
+### Patch Changes
+
+- Updated dependencies [87face6]
+  - @okforest/okf@0.22.0
+
 ## 0.21.0
 
 ### Minor Changes
