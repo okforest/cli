@@ -88,7 +88,7 @@ OKForest conventions
   okforest/mermaid-syntax       error    \`mermaid\` code blocks are valid Mermaid (diagrams as code).
   okforest/okf-version-current  warning  The tree declares the current OKF version, 0.3: one behind it should move when ready, and one ahead of this validator needs a newer one.
   okforest/placeholder          warning  Bodies contain no unrendered template placeholders (\`{{name}}\`, \`<concept>\`, \`[INSERT ...]\`) or example link paths (\`path/to/...\`).
-  okforest/settings             error    \`.okforest/settings.yaml\` (spelled \`.yaml\`) holds well-formed settings: a \`name\` of up to 100 characters, a \`description\` of up to 4,000, \`ignore\` globs, and what draws Mermaid diagrams (\`diagrams.mermaid.renderer\`: \`mermaid\` or \`pele\`).
+  okforest/settings             error    \`.okforest/settings.yaml\` (spelled \`.yaml\`) holds well-formed settings: a \`name\` of up to 100 characters, a \`description\` of up to 4,000, and \`ignore\` globs.
   okforest/settings-keys        warning  \`.okforest/settings.yaml\` uses only the settings OKForest knows; others, such as a misspelled key, are ignored.
   okforest/similar-tag          warning  A concept's tags aren't near-duplicates (case, punctuation, plural, or spelling) of tags more concepts use.
   okforest/similar-type         warning  A concept's \`type\` isn't a near-duplicate (case, punctuation, plural, or spelling) of a type more concepts use, or one with a schema.

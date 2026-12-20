@@ -3,4 +3,4 @@ nmae: Sales
 sensitivity: internal
 diagrams:
   mermaid:
-    rendrer: pele
+    renderer: pele
