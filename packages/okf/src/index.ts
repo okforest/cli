@@ -16,7 +16,6 @@ export {
   isTypeFilePath,
   isTypeSchemaPath,
   isTypeTemplatePath,
-  MERMAID_RENDERERS,
   outlineTree,
   parseTree,
   readBundleMetadata,
