@@ -43,6 +43,19 @@ describe("diagram rules with the optional peers installed", () => {
     ])
   })
 
+  it("checks D2 as D2 v0.12 reads it", async () => {
+    const body = [
+      d2("Orders.place.shape: port\nStore -> Orders.place"),
+      d2("a -> b\n(a -> b)[0] -> c"),
+      d2("layout -> b"),
+    ].join("\n\n")
+    expect(await only("okforest/d2-syntax", { "a.md": concept("", body) })).toEqual([
+      expect.stringMatching(
+        /^a\.md:18:1 error okforest\/d2-syntax D2 syntax error: reserved keywords are prohibited in edges/,
+      ),
+    ])
+  })
+
   it("passes valid D2 and Mermaid", async () => {
     const body = `${d2("a -> b: label")}\n\n${mermaid("sequenceDiagram\n  A->>B: hi")}`
     const result = await validateFiles({ "a.md": concept("", body) })
