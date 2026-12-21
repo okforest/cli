@@ -1,5 +1,11 @@
 # @okforest/okf
 
+## 0.22.1
+
+### Patch Changes
+
+- db42ce0: D2 diagrams are checked with D2.js 0.5 (D2 v0.12): `@okforest/validate`'s optional `@d2lang/d2` peer is now `^0.5.0`, so install `@d2lang/d2@^0.5.0` alongside it. `okforest/d2-syntax` reads diagrams as [D2 v0.12](https://github.com/d2lang/d2/releases/tag/v0.12.0) does: named ports and connections to connections pass, and a shape named `layout` must be quoted.
+
 ## 0.22.0
 
 ### Minor Changes
