@@ -253,6 +253,8 @@ describe("usableSchemas", () => {
         message: `${a.path} is already the schema for \`Customer\`; a type has one schema.`,
       },
     ])
+    // Passing the same path twice keeps the first entry.
+    expect(usableSchemas([a, a]).usable.get("Customer")?.path).toBe(a.path)
 
     // A first file whose $ref leads nowhere still takes the title, so a second
     // file for the same type isn't used either.
