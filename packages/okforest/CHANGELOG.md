@@ -1,5 +1,14 @@
 # okforest
 
+## 0.22.2
+
+### Patch Changes
+
+- e022886: `usableSchemas(types)` decides which of a tree's type schemas are usable, by type, and returns any problems in the others (with file, key path, and line and column), as `okforest/type-schema` does. It's exported from `@okforest/validate` and `@okforest/validate/frontmatter` alongside `checkFrontmatter`. The `okforest/type-schema` rule now uses it directly, reporting the same findings as before.
+- Updated dependencies [e022886]
+  - @okforest/okf@0.22.2
+  - @okforest/validate@0.22.2
+
 ## 0.22.1
 
 ### Patch Changes
