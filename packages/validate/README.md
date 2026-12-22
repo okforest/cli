@@ -67,7 +67,9 @@ for (const f of checkFrontmatter(schema, { type: "Customer", segment: "wholesale
 ```
 
 Each finding's `path` is the key it's about; `missing` marks a key the
-frontmatter lacks.
+frontmatter lacks. `usableSchemas(outline.types)` decides which of a tree's
+type schemas can be used, by type, and returns any problems in the others, as
+`okforest/type-schema` does.
 
 `toReport(result, { tool, path })` wraps a result as the versioned JSON
 document that `okforest validate --format json` prints (`schemaVersion: 1`),

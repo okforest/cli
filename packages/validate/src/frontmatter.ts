@@ -1,5 +1,5 @@
 import { type OutputUnit, type SchemaDraft, Validator } from "@cfworker/json-schema"
-import { isRecord, type KeyPath, OKF_FIELDS } from "@okforest/okf"
+import { isRecord, type KeyPath, OKF_FIELDS, type TypeSchema } from "@okforest/okf"
 import { describeType, show } from "./util.js"
 
 /**
@@ -21,6 +21,109 @@ export interface FrontmatterFinding {
   message: string
   /** Whether `path` is a key the frontmatter lacks, so it's written nowhere. */
   missing?: true
+}
+
+/** A type schema the validator can use, for the type named by its title. */
+export interface UsableSchema {
+  path: string
+  data: Record<string, unknown>
+}
+
+/** Why a type schema file can't be used, at its file and (when known) its
+ * 1-based line and column, as `okforest/type-schema` reports it. */
+export interface SchemaProblem {
+  /** Bundle-relative path of the schema file. */
+  file: string
+  /** The JSON key the problem is about; empty for the file as a whole or a
+   * JSON syntax error. */
+  path: KeyPath
+  message: string
+  line?: number
+  column?: number
+}
+
+/** The tree's usable type schemas by type, and any problems in the others. */
+export interface UsableSchemas {
+  usable: Map<string, UsableSchema>
+  problems: SchemaProblem[]
+}
+
+/**
+ * The tree's usable type schemas by type, and any problems in the others, as
+ * `okforest/type-schema` decides them: valid JSON objects with a `title`,
+ * `type` absent or `"object"`, the first file by path for each `title` (even
+ * when that first file has an unresolvable `$ref`), and every `$ref` resolving
+ * within the schema.
+ */
+export function usableSchemas(types: readonly TypeSchema[]): UsableSchemas {
+  const usable = new Map<string, UsableSchema>()
+  const problems: SchemaProblem[] = []
+  const firstPath = new Map<string, string>()
+  const ordered = [...types].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  for (const schema of ordered) {
+    const problem = (path: KeyPath, message: string) =>
+      problems.push({
+        file: schema.path,
+        path,
+        ...(schema.locate(path) ?? { line: 1, column: 1 }),
+        message,
+      })
+    if (schema.error) {
+      problems.push({ file: schema.path, path: [], ...schema.error })
+      continue
+    }
+    const data = schema.data
+    if (!isRecord(data)) {
+      problem([], `A type schema must be a JSON object (got ${describeType(data)}).`)
+      continue
+    }
+    if (schema.name === undefined) {
+      problem(
+        data.title === undefined ? [] : ["title"],
+        "A type schema needs a `title`: the type it's for, as concepts write it in `type`.",
+      )
+      continue
+    }
+    if (data.type !== undefined && data.type !== "object") {
+      problem(
+        ["type"],
+        `A type schema describes frontmatter, which is a mapping: its \`type\` must be \`object\`, not ${show(data.type)}.`,
+      )
+      continue
+    }
+    const earlier = firstPath.get(schema.name)
+    if (earlier) {
+      problem(
+        ["title"],
+        `${earlier} is already the schema for ${show(schema.name)}; a type has one schema.`,
+      )
+      continue
+    }
+    firstPath.set(schema.name, schema.path)
+    const dangling = refsIn(data).find(({ ref }) => follow(data, ref) === NOWHERE)
+    if (dangling) {
+      problem(
+        dangling.path,
+        dangling.ref.startsWith("#")
+          ? `\`$ref\` ${show(dangling.ref)} leads nowhere in this schema.`
+          : `\`$ref\` ${show(dangling.ref)} can't be followed: a type schema refers only within itself (\`#/$defs/...\`).`,
+      )
+      continue
+    }
+    usable.set(schema.name, { path: schema.path, data })
+  }
+  return { usable, problems }
+}
+
+/** Every `$ref` in a schema, with where it's written. */
+function refsIn(value: unknown, path: KeyPath = []): { ref: string; path: KeyPath }[] {
+  if (Array.isArray(value)) return value.flatMap((item, i) => refsIn(item, [...path, i]))
+  if (!isRecord(value)) return []
+  return Object.entries(value).flatMap(([key, item]) =>
+    key === "$ref" && typeof item === "string"
+      ? [{ ref: item, path: [...path, key] }]
+      : refsIn(item, [...path, key]),
+  )
 }
 
 /** The JSON Schema drafts a schema's `$schema` can name; 2020-12 otherwise. */
