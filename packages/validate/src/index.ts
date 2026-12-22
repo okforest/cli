@@ -1,6 +1,13 @@
 export { RULE_DOCS_URL, ruleUrl } from "./docs.js"
 export { draftTypeSchema } from "./draft.js"
-export { checkFrontmatter, type FrontmatterFinding } from "./frontmatter.js"
+export {
+  checkFrontmatter,
+  type FrontmatterFinding,
+  type SchemaProblem,
+  type UsableSchema,
+  type UsableSchemas,
+  usableSchemas,
+} from "./frontmatter.js"
 export {
   REPORT_SCHEMA_VERSION,
   type ReportFinding,

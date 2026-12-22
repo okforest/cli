@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { checkFrontmatter } from "../src/frontmatter.js"
+import { readTypeSchema } from "@okforest/okf"
+import { checkFrontmatter, usableSchemas } from "../src/frontmatter.js"
 
 const CUSTOMER = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -122,5 +123,201 @@ describe("checkFrontmatter", () => {
       "./util.js",
     ])
     expect(imports("util.ts")).toEqual(["@okforest/okf"])
+  })
+})
+
+describe("usableSchemas", () => {
+  const schema = (path: string, value: unknown) =>
+    readTypeSchema(path, typeof value === "string" ? value : JSON.stringify(value, null, 2))
+
+  it("returns usable schemas by type, including valid local $refs and absent type", () => {
+    const note = {
+      title: "Note",
+      $defs: { email: { $anchor: "email", type: "string", format: "email" } },
+      properties: {
+        owner: { $ref: "#/$defs/email" },
+        reviewer: { $ref: "#email" },
+        self: { $ref: "#" },
+      },
+    }
+    const { usable, problems } = usableSchemas([
+      schema(".okforest/types/customer.schema.json", CUSTOMER),
+      schema(".okforest/types/note.schema.json", note),
+    ])
+    expect(problems).toEqual([])
+    expect([...usable.keys()]).toEqual(["Customer", "Note"])
+    expect(usable.get("Customer")).toEqual({
+      path: ".okforest/types/customer.schema.json",
+      data: CUSTOMER,
+    })
+    expect(usable.get("Note")).toEqual({
+      path: ".okforest/types/note.schema.json",
+      data: note,
+    })
+  })
+
+  it("reports each reason a schema isn't usable, keeping locations", () => {
+    const { usable, problems } = usableSchemas([
+      schema(".okforest/types/a-syntax.schema.json", '{\n  "title":\n}'),
+      schema(".okforest/types/b-array.schema.json", [1, 2]),
+      schema(".okforest/types/c-no-title.schema.json", { type: "object" }),
+      schema(".okforest/types/d-bad-title.schema.json", { title: 42 }),
+      schema(".okforest/types/e-wrong-type.schema.json", { title: "Metric", type: "string" }),
+      schema(".okforest/types/f-dangling-local.schema.json", {
+        title: "Vendor",
+        properties: { owner: { $ref: "#/$defs/missing" } },
+      }),
+      schema(".okforest/types/g-external-ref.schema.json", {
+        title: "Account",
+        properties: { owner: { $ref: "person.schema.json" } },
+      }),
+    ])
+    expect(usable.size).toBe(0)
+    expect(problems).toEqual([
+      {
+        file: ".okforest/types/a-syntax.schema.json",
+        path: [],
+        line: 1,
+        column: 1,
+        message: expect.stringMatching(/^Not valid JSON:/),
+      },
+      {
+        file: ".okforest/types/b-array.schema.json",
+        path: [],
+        line: 1,
+        column: 1,
+        message: "A type schema must be a JSON object (got a list).",
+      },
+      {
+        file: ".okforest/types/c-no-title.schema.json",
+        path: [],
+        line: 1,
+        column: 1,
+        message:
+          "A type schema needs a `title`: the type it's for, as concepts write it in `type`.",
+      },
+      {
+        file: ".okforest/types/d-bad-title.schema.json",
+        path: ["title"],
+        line: 2,
+        column: 3,
+        message:
+          "A type schema needs a `title`: the type it's for, as concepts write it in `type`.",
+      },
+      {
+        file: ".okforest/types/e-wrong-type.schema.json",
+        path: ["type"],
+        line: 3,
+        column: 3,
+        message:
+          "A type schema describes frontmatter, which is a mapping: its `type` must be `object`, not `string`.",
+      },
+      {
+        file: ".okforest/types/f-dangling-local.schema.json",
+        path: ["properties", "owner", "$ref"],
+        line: 5,
+        column: 7,
+        message: "`$ref` `#/$defs/missing` leads nowhere in this schema.",
+      },
+      {
+        file: ".okforest/types/g-external-ref.schema.json",
+        path: ["properties", "owner", "$ref"],
+        line: 5,
+        column: 7,
+        message:
+          "`$ref` `person.schema.json` can't be followed: a type schema refers only within itself (`#/$defs/...`).",
+      },
+    ])
+  })
+
+  it("picks the first file by path for a type, even when that file has a dangling $ref", () => {
+    const a = schema(".okforest/types/a-customer.schema.json", {
+      title: "Customer",
+      type: "object",
+      properties: { segment: { type: "string" } },
+    })
+    const b = schema(".okforest/types/b-customer.schema.json", {
+      title: "Customer",
+      type: "object",
+      properties: { owner: { type: "string" } },
+    })
+    // Passing in reverse order still lets the earlier path win.
+    const dup = usableSchemas([b, a])
+    expect(dup.usable.get("Customer")?.path).toBe(a.path)
+    expect(dup.problems).toEqual([
+      {
+        file: b.path,
+        path: ["title"],
+        line: 2,
+        column: 3,
+        message: `${a.path} is already the schema for \`Customer\`; a type has one schema.`,
+      },
+    ])
+
+    // A first file whose $ref leads nowhere still takes the title, so a second
+    // file for the same type isn't used either.
+    const brokenFirst = schema(".okforest/types/a-customer.schema.json", {
+      title: "Customer",
+      properties: { owner: { $ref: "#missing" } },
+    })
+    const withBrokenFirst = usableSchemas([brokenFirst, b])
+    expect(withBrokenFirst.usable.size).toBe(0)
+    expect(withBrokenFirst.problems).toEqual([
+      {
+        file: brokenFirst.path,
+        path: ["properties", "owner", "$ref"],
+        line: 5,
+        column: 7,
+        message: "`$ref` `#missing` leads nowhere in this schema.",
+      },
+      {
+        file: b.path,
+        path: ["title"],
+        line: 2,
+        column: 3,
+        message: `${brokenFirst.path} is already the schema for \`Customer\`; a type has one schema.`,
+      },
+    ])
+
+    // A first file with a syntax error or wrong `type` doesn't claim the title,
+    // so a later valid schema for that type is still usable.
+    const wrongTypeFirst = schema(".okforest/types/a-customer.schema.json", {
+      title: "Customer",
+      type: "array",
+    })
+    const withWrongTypeFirst = usableSchemas([wrongTypeFirst, b])
+    expect(withWrongTypeFirst.usable.get("Customer")?.path).toBe(b.path)
+    expect(withWrongTypeFirst.problems).toEqual([
+      {
+        file: wrongTypeFirst.path,
+        path: ["type"],
+        line: 3,
+        column: 3,
+        message:
+          "A type schema describes frontmatter, which is a mapping: its `type` must be `object`, not `array`.",
+      },
+    ])
+  })
+
+  it("keeps the line and column from schema.error as given", () => {
+    const withPos = usableSchemas([
+      {
+        path: ".okforest/types/broken.schema.json",
+        text: "{\n  bad\n}",
+        data: undefined,
+        error: { message: "Not valid JSON: bad token.", line: 2, column: 3 },
+        locate: () => undefined,
+      },
+    ])
+    expect(withPos.usable.size).toBe(0)
+    expect(withPos.problems).toEqual([
+      {
+        file: ".okforest/types/broken.schema.json",
+        path: [],
+        line: 2,
+        column: 3,
+        message: "Not valid JSON: bad token.",
+      },
+    ])
   })
 })
