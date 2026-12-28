@@ -6,23 +6,23 @@ packages:
 # time. `catalogMode: strict` (below) keeps it that way.
 catalog:
   # Exact, not caret, per https://biomejs.dev/internals/versioning/.
-  "@biomejs/biome": 2.6.11
-  "@cfworker/json-schema": ^4.1.9
+  "@biomejs/biome": 2.6.12
+  "@cfworker/json-schema": ^4.2.0
   "@changesets/cli": ^3.2.0
   # Optional peers of @okforest/validate (diagram syntax checks); dev-only here.
-  "@d2lang/d2": ^0.5.0
+  "@d2lang/d2": ^0.5.1
   "@types/mdast": ^4.0.4
   # The oldest Node the packages support (engines: >=22), so typecheck refuses
   # an API newer Node added; devEngines runs builds and tests on Node 22 too.
   # Don't follow `pnpm outdated` past 22 for either.
   "@types/node": ^22.20.8
   "@vitest/coverage-v8": ^5.1.2
-  ajv: ^8.20.0
+  ajv: ^8.21.0
   mdast-util-from-markdown: ^2.1.0
   mdast-util-gfm-footnote: ^2.1.0
   mermaid: ^13.0.0
   micromark-extension-gfm-footnote: ^2.1.0
-  tsdown: ^0.23.11
+  tsdown: ^0.23.13
   turbo: ^2.11.17
   typescript: ^7.1.2
   vitest: ^5.1.2
