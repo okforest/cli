@@ -1,7 +1,9 @@
 name: CI
 
-# Every PR and every push to main: build and test on Linux (with coverage),
-# macOS, and Windows, and validate the clean fixture tree with the built CLI.
+# Every PR and every push to main: build and test on Linux (with coverage)
+# and Windows, and validate the clean fixture tree with the built CLI. macOS is
+# tested weekly (macos.yaml): its runners are too scarce for a PR or a release
+# to wait for one.
 # On main, once all of that passes, the release job publishes the exact build
 # the check job tested (see the job).
 on:
@@ -75,14 +77,15 @@ jobs:
           flags: okforest
           disable_search: true
 
-  # People run the CLI on macOS and Windows too, where paths and line endings
-  # differ: the same build, tests, and dogfood run there (coverage stays on
-  # the Linux check job).
+  # People run the CLI on Windows too, where paths and line endings differ:
+  # the same build, tests, and dogfood run there (coverage stays on the Linux
+  # check job). A matrix of one, for the name `main`'s ruleset requires:
+  # `test (windows-latest)`. macos.yaml has the same steps.
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
