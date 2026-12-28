@@ -10,12 +10,15 @@ example-data rules. This file covers this repository.
     pnpm install
     pnpm build && pnpm test && pnpm typecheck && pnpm check
 
-All four gates must pass before a PR; CI runs the same commands, on Linux
-(with coverage), macOS, and Windows. `main` is protected (the "Protect main"
-ruleset): changes land through pull requests once `check` and both `test`
-jobs pass. Repository admins can bypass it, for small direct commits and for
-merging "Version Packages" PRs, whose checks never run (GitHub runs no
-workflows for PRs that a workflow opens). For changes
+All four gates must pass before a PR. CI runs them on Linux (with coverage),
+and builds and tests on Windows. macOS is tested weekly instead, since GitHub is
+short of macOS runners: run the
+[macOS workflow](https://github.com/okforest/cli/actions/workflows/macos.yaml)
+by hand before a release that changes how files are read. `main` is protected
+(the "Protect main" ruleset): changes land through pull requests once `check`
+and `test (windows-latest)` pass. Repository admins can bypass it, for small
+direct commits and for merging "Version Packages" PRs, whose checks never run
+(GitHub runs no workflows for PRs that a workflow opens). For changes
 that could affect speed (parsing, rules that walk every file), compare
 `pnpm bench` before and after on the same machine. `pnpm install`
 fetches the pinned pnpm and Node versions automatically (`packageManager` and

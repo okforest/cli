@@ -1,0 +1,33 @@
+name: macOS
+
+# Weekly, and by hand (Actions → macOS → Run workflow): ci.yaml's `test` steps
+# on macOS. Not on PRs, and nothing waits for it: GitHub's macOS runners are
+# scarce, and a job that finds none is cancelled without running. Run it by
+# hand before a release that changes how files are read.
+#
+# GitHub turns the schedule off after 60 days without activity in the
+# repository; turn it back on under Actions.
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/setup@v3
+        with:
+          cache: true
+          require-lockfile: true
+
+      - run: pnpm build
+      - run: pnpm test
+
+      - name: okforest validate (fixtures/valid)
+        run: node packages/okforest/dist/cli.mjs validate fixtures/valid
