@@ -456,6 +456,39 @@ describe("okf/broken-link", () => {
     // Under 0.2 a bare path may be from the tree's root (§12.1): not checked.
     expect(await only("okf/broken-link", at("0.2", files))).toEqual([])
   })
+
+  it("reports a source's bare path under OKF 0.3 only when it's a file from the tree's root", async () => {
+    const files = {
+      "metrics/revenue.md": concept(
+        [
+          "sources:",
+          "  - { resource: policies/revenue.md }",
+          "  - { resource: 'policies/revenue.md#scope' }",
+          "  - { resource: queries/revenue.sql }",
+          // What may describe a scope, or resolves from the concept's folder.
+          "  - { resource: all queries in BigQuery project acme }",
+          "  - { resource: acme.sales.orders }",
+          "  - { resource: policies }",
+          "  - { resource: policies/ }",
+          "  - { resource: 'bq:acme.sales.orders' }",
+          "  - { resource: orders.md }",
+          "  - { resource: policies/gone.md }",
+        ].join("\n"),
+      ),
+      "metrics/orders.md": concept(),
+      "orders.md": concept(),
+      "policies/revenue.md": concept(),
+      "queries/revenue.sql": undefined,
+    }
+    const fromRoot = (line: number, path: string) =>
+      `metrics/revenue.md:${line}:7 warning okf/broken-link \`${path}\` does not exist from this concept's folder, where OKF 0.3 resolves a path without a leading \`/\`; from the tree's root, write \`/${path}\`.`
+    expect(await only("okf/broken-link", at("0.3", files))).toEqual([
+      fromRoot(6, "policies/revenue.md"),
+      fromRoot(7, "policies/revenue.md#scope"),
+      fromRoot(8, "queries/revenue.sql"),
+    ])
+    expect(await only("okf/broken-link", at("0.2", files))).toEqual([])
+  })
 })
 
 describe("type rules: unused, undeclared, and file names", () => {
