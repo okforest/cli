@@ -1,5 +1,11 @@
 # @okforest/validate
 
+## 0.23.0
+
+### Patch Changes
+
+- @okforest/okf@0.23.0
+
 ## 0.22.3
 
 ### Patch Changes
