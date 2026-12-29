@@ -16,7 +16,7 @@ describe("okforest init", () => {
     const result = await init("acme-knowledge")
     expect(result.code).toBe(0)
     expect(result.stdout).toMatch(
-      /^Created a repository for Acme knowledge in acme-knowledge, with an empty tree in acme-knowledge\/okf\/ \(9 files\)\./,
+      /^Created a repository for Acme knowledge in acme-knowledge, with an empty tree in acme-knowledge\/okf\/ \(8 files\)\./,
     )
     expect(result.stdout).toContain("npx okforest validate acme-knowledge/okf\n")
     expect(result.stdout).toContain("https://github.com/okforest/template-company-knowledge")
@@ -36,14 +36,10 @@ describe("okforest init", () => {
     expect(await read(".gitignore")).toBe(".DS_Store\nnode_modules/\n")
     expect(await read(".github/dependabot.yaml")).toContain('package-ecosystem: "github-actions"')
     const ci = await read(".github/workflows/ci.yaml")
-    expect(ci).toContain("betterleaks git .\n          --config .betterleaks.toml")
-    expect(ci).toContain("uses: okforest/validate-action@v1\n        with:\n          path: okf\n")
-    // The workflow's shell variables, kept as written.
-    expect(ci).toContain(
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell variable, not a placeholder
-      'base="https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}"',
-    )
-    expect(await read(".betterleaks.toml")).toContain('id = "prose-password"')
+    // The action scans for secrets too, given the full history.
+    expect(ci).toContain("fetch-depth: 0\n")
+    expect(ci).toContain("uses: okforest/validate-action@v2\n        with:\n          path: okf\n")
+    expect(ci).not.toMatch(/betterleaks/i)
     for (const file of ["README.md", "AGENTS.md", ".github/workflows/ci.yaml"]) {
       expect(await read(file)).not.toMatch(/\{\{\w+\}\}/)
     }
@@ -62,7 +58,7 @@ describe("okforest init", () => {
     await mkdir(join(dir, ".git"), { recursive: true })
     const result = await run(["init"], { cwd: dir })
     expect(result.code).toBe(0)
-    expect(result.stdout).toContain("with an empty tree in okf/ (9 files)")
+    expect(result.stdout).toContain("with an empty tree in okf/ (8 files)")
     expect(result.stdout).toContain("npx okforest validate okf\n")
     expect(await readFile(join(dir, "okf", ".okforest", "settings.yaml"), "utf8")).toContain(
       'name: "Product knowledge"\n',

@@ -47,9 +47,8 @@ laid out as the company template is: an empty bundle in `okf/` (a root
 `.okforest/settings.yaml` with the bundle's `name`, `--name`, defaulting to
 the folder's name), a `README.md` with a setup checklist, an `AGENTS.md` for
 AI agents, a `.gitignore`, Dependabot for the workflow's actions, and a CI
-workflow that scans for secrets with [Betterleaks](https://github.com/betterleaks/betterleaks)
-(`.betterleaks.toml`) and validates every pull request with the OKForest
-Validate action. For a company's tree, with its folders, types, and draft starter
+workflow that scans for secrets and validates every pull request with the
+OKForest Validate action. For a company's tree, with its folders, types, and draft starter
 concepts, start from the template repository
 [okforest/template-company-knowledge](https://github.com/okforest/template-company-knowledge)
 instead (**Use this template**, or `npx giget
@@ -97,13 +96,16 @@ browser; a diagram over one of Mermaid's limits (such as subgraphs nested over
 
 [OKForest Validate](https://github.com/okforest/validate-action) runs the same
 rules on every pull request, annotates each finding on its file and line, and
-lists them all in the job summary. It includes the diagram checks; there is
-nothing to install.
+lists them all in the job summary. It includes the diagram checks, and scans
+the repository and its Git history for secrets first; there is nothing to
+install.
 
 ```yaml
 steps:
   - uses: actions/checkout@v7
-  - uses: okforest/validate-action@v1
+    with:
+      fetch-depth: 0 # so the secret scan covers the full history
+  - uses: okforest/validate-action@v2
 ```
 
 ## Rules
