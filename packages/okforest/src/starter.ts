@@ -2,7 +2,7 @@
  * The repository `okforest init` creates: an empty OKF bundle in `okf/`,
  * set up as the company knowledge template is
  * (https://github.com/okforest/template-company-knowledge), whose CI,
- * Dependabot, `.gitignore`, and Betterleaks files these copy as they are.
+ * Dependabot, and `.gitignore` files these copy as they are.
  * Kept here rather than as files in the package, since npm leaves
  * `.gitignore` files out of packages.
  */
@@ -18,7 +18,6 @@ export function starterFiles(name: string, date: string): Record<string, string>
     ".github/dependabot.yaml": DEPENDABOT,
     ".github/workflows/ci.yaml": CI,
     ".gitignore": GITIGNORE,
-    ".betterleaks.toml": BETTERLEAKS,
     "AGENTS.md": `# AGENTS.md
 
 <!-- Started by \`okforest init\`. Make it yours: add how your team works with
@@ -29,9 +28,8 @@ bundle in \`okf/\`, managed with [OKForest](https://www.okforest.ai). The OKF
 version it follows is \`okf_version\` in \`okf/index.md\`. People read it to
 learn; AI assistants use it to answer questions. Write for both.
 
-Everything outside \`okf/\` (this file, \`README.md\`, \`.github/\`,
-\`.betterleaks.toml\`) is repository setup, not knowledge. Commands below run
-from the repository root.
+Everything outside \`okf/\` (this file, \`README.md\`, \`.github/\`) is
+repository setup, not knowledge. Commands below run from the repository root.
 
 ## Before you finish
 
@@ -174,11 +172,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # Pinned to the stable v1 line; Dependabot doesn't track this, so bump it by
-  # hand: https://github.com/betterleaks/betterleaks/releases
-  BETTERLEAKS_VERSION: "1.10.1"
-
 jobs:
   check:
     name: Scan and Validate
@@ -190,36 +183,13 @@ jobs:
           # latest files.
           fetch-depth: 0
 
-      - name: Install Betterleaks
-        run: |
-          set -euo pipefail
-          base="https://github.com/betterleaks/betterleaks/releases/download/v\${BETTERLEAKS_VERSION}"
-          archive="betterleaks_\${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -sSfLO "\${base}/\${archive}"
-          curl -sSfLO "\${base}/checksums.txt"
-          grep " \${archive}\\$" checksums.txt | sha256sum -c -
-          tar -xzf "\${archive}" betterleaks
-          sudo mv betterleaks /usr/local/bin/
-          betterleaks version
-
-      # Secrets first: a leaked secret must be rotated, whatever else is wrong.
-      # Fails the job if anything is found; --redact keeps secrets out of the log.
-      - name: Scan for Secrets
-        run: >-
-          betterleaks git .
-          --config .betterleaks.toml
-          --redact --verbose
-          --no-banner --no-color
-
-      # Runs only after the scan passes (GitHub's default: a failed step stops
-      # the job). Validation messages can quote a page's values (e.g. "got
-      # \`…\`"), which would put a secret in the log and annotations, where it
-      # outlives a history rewrite. Fixing a secret takes another push anyway.
-      # Annotates each finding on its file and line, lists them in the job
-      # summary, and checks D2 and Mermaid diagrams. Fails on OKF errors;
-      # warnings don't fail. https://github.com/okforest/validate-action
+      # Scans the repository and its Git history for secrets, then checks the
+      # knowledge in okf/, with its D2 and Mermaid diagrams. Fails on a secret
+      # or an OKF error; warnings don't fail. Annotates each finding on its file
+      # and line, and lists them in the job summary.
+      # https://github.com/okforest/validate-action
       - name: OKForest Validate
-        uses: okforest/validate-action@v1
+        uses: okforest/validate-action@v2
         with:
           path: okf
 `
@@ -227,8 +197,7 @@ jobs:
 const DEPENDABOT = `version: 2
 updates:
   # Keeps the actions in .github/workflows/ (checkout, OKForest Validate)
-  # up to date. The Betterleaks version in ci.yaml is a plain variable,
-  # which Dependabot doesn't track: bump it by hand.
+  # up to date.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -241,27 +210,4 @@ updates:
 
 const GITIGNORE = `.DS_Store
 node_modules/
-`
-
-const BETTERLEAKS = `# Betterleaks config: the built-in rules plus one for passwords written in text.
-# Loaded with --config by .github/workflows/ci.yaml; Betterleaks does not load
-# this file automatically.
-[extend]
-useDefault = true
-
-# The built-in generic-password rule expects code or config ("password = x").
-# This one also catches how people write passwords in markdown: in prose
-# ("the password is x"), bold labels ("**Password:** x"), table cells
-# ("| password | x |"), and after a dash ("password — x").
-[[rules]]
-id = "prose-password"
-description = "A password written out in text (keep it in a password manager and record where instead)"
-regex = '''(?i)\\bpass(?:word|phrase|code)s?\\b[^\\n|]{0,30}?(?:\\bis\\b|:|=|—|–|\\|)[\\s*_|]*["'\`]?([^\\s"'\`*|]{8,})'''
-secretGroup = 1
-entropy = 3.0
-keywords = ["password", "passphrase", "passcode"]
-# A link or a path after "password:" is where to go, not the password.
-filter = '''
-matchesAny(finding["secret"], [\`^/\`, \`://\`])
-'''
 `

@@ -32,7 +32,7 @@ npm install --save-dev okforest @d2lang/d2 mermaid   # or in a repository
 
 In GitHub Actions, use
 [OKForest Validate](https://github.com/okforest/validate-action)
-(`uses: okforest/validate-action@v1`): the same rules, with annotations on the
+(`uses: okforest/validate-action@v2`): the same rules, with annotations on the
 pull request and the diagram checks included.
 
 Rules, options, and what counts as a concept: see the
