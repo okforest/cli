@@ -66,6 +66,13 @@ the merged commit, and only when every check passes does its `release` job
 publish, using the build the `check` job tested, not a new one. PRs without a
 changeset (Dependabot's, docs) never open or change the Version Packages PR.
 
+**The Blank template.** [template-blank-knowledge](https://github.com/okforest/template-blank-knowledge)
+is what the released `okforest init` writes, never edited by hand. After a
+release that changes `init`, run `pnpm template:blank <path to a checkout of it>`
+and open a pull request there. The
+[Blank template workflow](https://github.com/okforest/cli/actions/workflows/blank-template.yaml)
+checks weekly that the two still match.
+
 **Immutable releases.** The repository has release immutability on (Settings →
 Releases), from 0.3.1: once published, a GitHub Release's tag
 (`okforest@1.2.3`, `@okforest/okf@1.2.3`, `@okforest/validate@1.2.3`) can't be
