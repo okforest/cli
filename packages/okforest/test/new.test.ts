@@ -124,6 +124,11 @@ describe("okforest new", () => {
     )
   })
 
+  it("doesn't take an okf/ it just made for the tree that was meant", async () => {
+    const { stderr } = await run(["new", "Note", "okf/a.md"], { cwd: work })
+    expect(stderr).toContain("If the tree is elsewhere, delete `okf` and run this again")
+  })
+
   it("suggests the tree in okf/, and says what to undo from the current directory", async () => {
     await write("my repo/okf/index.md", "# Acme\n")
     const root = ["--root", "my repo"]

@@ -9,15 +9,17 @@ const color =
     ? env.FORCE_COLOR !== "0"
     : Boolean(process.stdout.isTTY) && env.NO_COLOR === undefined && env.TERM !== "dumb"
 
+let writeFailed = false
 for (const stream of [process.stdout, process.stderr]) {
   allowEarlyClose(stream, (error) => {
-    // With nowhere to write, the exit code is all that's left to say so.
-    if (stream !== process.stderr) console.error(error)
-    process.exit(EXIT.usage)
+    // Without standard error, the exit code is all that's left to say so.
+    if (!writeFailed && stream !== process.stderr) console.error(error)
+    writeFailed = true
+    process.exitCode = EXIT.usage
   })
 }
 
-process.exitCode = await main(process.argv.slice(2), {
+const code = await main(process.argv.slice(2), {
   stdout: (text) => process.stdout.write(text),
   stderr: (text) => process.stderr.write(text),
   color,
@@ -28,3 +30,5 @@ process.exitCode = await main(process.argv.slice(2), {
   console.error(error)
   return EXIT.usage
 })
+// What failed to write may have been the findings: 2, whatever they were.
+if (!writeFailed) process.exitCode = code

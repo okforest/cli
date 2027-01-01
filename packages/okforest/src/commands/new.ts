@@ -61,6 +61,9 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
   if (await exists(target)) throw new UsageError(`${path} exists already.`)
   const isRoot =
     tree.files.includes("index.md") || (await exists(resolve(io.cwd, root, ".okforest")))
+  // Looked for now: the page may be the first in an okf/ it creates.
+  const inside = join(root, BUNDLE)
+  const hasInside = await exists(resolve(io.cwd, inside, "index.md"))
   const template = tree.templates.find((t) => t.name === type && t.frontmatter)
   const text = startPage(
     {
@@ -109,8 +112,6 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
       `${listed ? `, listed in ${index}` : ""}.\n\n`,
   )
   if (!isRoot) {
-    const inside = join(root, BUNDLE)
-    const found = await exists(resolve(io.cwd, inside, "index.md"))
     // All it made, from the current directory: a folder it created holds only
     // the page and the indexes that list it.
     const undo =
@@ -118,8 +119,8 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
       `${listed ? `, take its entry out of \`${join(root, index)}\`,` : ""}`
     io.stderr(
       `okforest: warning: ${resolve(io.cwd, root)} may not be a tree's root: it has no index.md or .okforest folder. ` +
-        `${found ? `If you meant the tree in \`${inside}\`` : "If the tree is elsewhere"}, ${undo} ` +
-        `and run this again with \`--root ${!found ? "<path>" : /\s/.test(inside) ? `"${inside}"` : inside}\`.\n`,
+        `${hasInside ? `If you meant the tree in \`${inside}\`` : "If the tree is elsewhere"}, ${undo} ` +
+        `and run this again with \`--root ${!hasInside ? "<path>" : /\s/.test(inside) ? `"${inside}"` : inside}\`.\n`,
     )
   }
   const result = await validate(await loadTree(root, io))
