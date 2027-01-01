@@ -86,29 +86,27 @@ function aliasError(
   cause: unknown,
   at: (offset: number) => Position,
 ): Diagnostic {
-  const reason = cause instanceof Error ? cause.message : String(cause)
+  const reason = (cause as Error).message
   if (reason.startsWith("Excessive alias count")) {
-    const start = at(doc.contents?.range?.[0] ?? 0)
-    return { message: "Too many aliases (`*name`): write their values out.", ...start }
+    return { message: "Too many aliases (`*name`): write their values out.", ...at(0) }
   }
+  let error: Diagnostic = { message: reason, ...at(0) }
   const anchors = new Set<string>()
-  let unset: { source: string; offset: number } | undefined
   visit(doc, {
     Node(_key, node) {
-      if (isAlias(node)) {
-        if (anchors.has(node.source)) return undefined
-        unset = { source: node.source, offset: node.range?.[0] ?? 0 }
+      if (isAlias(node) && !anchors.has(node.source)) {
+        const name = node.source
+        error = {
+          message: `\`*${name}\` is an alias for \`&${name}\`, which isn't set before it. If it's text, put it in quotes.`,
+          ...at((node.range as [number, number, number])[0]),
+        }
         return visit.BREAK
       }
-      if (node.anchor) anchors.add(node.anchor)
+      if (!isAlias(node) && node.anchor) anchors.add(node.anchor)
       return undefined
     },
   })
-  if (!unset) return { message: reason, ...at(0) }
-  return {
-    message: `\`*${unset.source}\` is an alias for \`&${unset.source}\`, which isn't set before it. If it's text, put it in quotes.`,
-    ...at(unset.offset),
-  }
+  return error
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
