@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { EXIT } from "./io.js"
 import { main } from "./main.js"
 
 const env = process.env
@@ -12,4 +13,9 @@ process.exitCode = await main(process.argv.slice(2), {
   stderr: (text) => process.stderr.write(text),
   color,
   cwd: process.cwd(),
+}).catch((error: unknown) => {
+  // Anything unforeseen, such as a folder it can't write to: Node would exit
+  // 1, which says that validate found errors.
+  console.error(error)
+  return EXIT.usage
 })

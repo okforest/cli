@@ -11,7 +11,7 @@ export interface Io {
   cwd: string
 }
 
-/** Exit codes: 0 success, 1 validation errors, 2 usage or read problems. */
+/** Exit codes: 0 success, 1 validation errors, 2 the command couldn't run. */
 export const EXIT = { ok: 0, failed: 1, usage: 2 } as const
 
 /** Thrown for bad arguments or unreadable input; becomes exit code 2. */

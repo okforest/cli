@@ -86,7 +86,7 @@ describe("okforest init", () => {
   it("has no templates of its own", async () => {
     expect(await init("x", "--template", "company")).toMatchObject({
       code: 2,
-      stderr: expect.stringMatching(/^okforest: Unknown option '--template'/),
+      stderr: expect.stringMatching(/^okforest: Unknown option `--template`\./),
     })
   })
 

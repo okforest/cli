@@ -30,12 +30,39 @@ describe("okforest", () => {
     expect(await run(["toString"])).toMatchObject({ code: 2 })
     expect(await run(["validate", "--bogus"])).toMatchObject({
       code: 2,
-      stderr: expect.stringMatching(/^okforest: Unknown option/),
+      stderr:
+        "okforest: Unknown option `--bogus`. Run the command with `--help` for its options.\n",
     })
     expect(await run(["validate", "a", "b"])).toMatchObject({
       code: 2,
       stderr: "okforest: Expected one path, got 2: a b\n",
     })
+  })
+
+  it.each([
+    [["validat", "."], "command `validat`. Did you mean `validate`?"],
+    [["inti"], "command `inti`. Did you mean `init`?"],
+    [["types", "innit"], "command `types innit`. Did you mean `types init`?"],
+    [["validate", "--fromat", "json"], "option `--fromat`. Did you mean `--format`?"],
+    [["rule", "--formt=json"], "option `--formt`. Did you mean `--format`?"],
+    [["types", "init", "--dryrun"], "option `--dryrun`. Did you mean `--dry-run`?"],
+    [["new", "Note", "a.md", "--titel", "A"], "option `--titel`. Did you mean `--title`?"],
+  ])("suggests what was meant by %j", async (args, message) => {
+    const { code, stdout, stderr } = await run(args)
+    expect({ code, stdout }).toEqual({ code: 2, stdout: "" })
+    expect(stderr).toContain(`okforest: Unknown ${message} Run `)
+  })
+
+  it("suggests nothing for a word that isn't close", async () => {
+    for (const args of [["lint"], ["run"], ["validate", "--json"], ["validate", "-x"]]) {
+      expect((await run(args)).stderr).not.toContain("Did you mean")
+    }
+  })
+
+  it("lists its exit codes, and validate's", async () => {
+    for (const args of [["--help"], ["validate", "--help"]]) {
+      expect((await run(args)).stdout).toMatch(/^Exit codes\n {2}0 .*\n {2}1 .*\n {2}2 /m)
+    }
   })
 
   it.each([["validate"], ["inventory"], ["init"]])(
