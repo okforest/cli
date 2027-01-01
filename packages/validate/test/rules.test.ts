@@ -706,6 +706,15 @@ describe("okforest/human-actor", () => {
   })
 })
 
+describe("okf/status", () => {
+  it("reports a mapping that can't be written as text", async () => {
+    const files = { "a.md": concept("status: {toString: 1, valueOf: 2}") }
+    expect(await only("okf/status", files)).toEqual([
+      expect.stringContaining('got `{"toString":1,"valueOf":2}`'),
+    ])
+  })
+})
+
 describe("okforest/placeholder", () => {
   it("reports positions inside multi-line text and template links", async () => {
     expect(

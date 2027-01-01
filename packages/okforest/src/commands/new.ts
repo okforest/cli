@@ -47,7 +47,8 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
   const root = values.root ?? "."
   const path = posix.normalize(file.replaceAll("\\", "/")).replace(/^\.\//, "")
   // `C:/notes.md` is a path in the tree to posix, and on another drive to Windows.
-  const outside = path.startsWith("../") || posix.isAbsolute(path) || /^[a-z]:/i.test(path)
+  const drive = [file, path].some((written) => /^[a-z]:/i.test(written))
+  const outside = drive || path.startsWith("../") || posix.isAbsolute(path)
   if (!path.endsWith(".md") || outside) {
     throw new UsageError(`${file} isn't a markdown file in the tree: give a path ending in .md.`)
   }

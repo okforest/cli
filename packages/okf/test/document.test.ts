@@ -79,6 +79,21 @@ describe("frontmatter", () => {
     expect(tree.templates[0]?.frontmatterError?.message).toContain(tooMany)
   })
 
+  it("reads a mapping that can't be written as text, where text belongs", () => {
+    for (const value of ["{toString: 1, valueOf: 2}", "[{toString: 1, valueOf: 2}]"]) {
+      const tree = parseTree([
+        { path: "a.md", text: `---\ntype: Note\nstatus: ${value}\nstale_after: ${value}\n---\n` },
+      ])
+      const shown = value.startsWith("[") ? "[...]" : "{...}"
+      expect(tree.concepts[0]).toMatchObject({
+        status: "unrecognized",
+        statusValue: shown,
+        staleAfter: shown,
+      })
+      expect(tree.concepts[0]?.isStale()).toBe(true)
+    }
+  })
+
   it("reads markdown nested however deep", () => {
     const file = read(`${">".repeat(10_000)} [a](b.md)\n`)
     expect(file.links).toMatchObject([{ target: "b.md" }])

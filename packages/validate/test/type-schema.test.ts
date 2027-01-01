@@ -1,3 +1,5 @@
+import { readTypeSchema } from "@okforest/okf"
+import { follow, usableSchemas } from "../src/frontmatter.js"
 import { concept, only } from "./helpers.js"
 
 const RULE = "okforest/type-schema"
@@ -83,10 +85,30 @@ describe("okforest/type-schema", () => {
     expect(await check({ title: "Note", $defs })).toEqual([])
   })
 
+  it("finds a schema's anchors once, and the first of two the same", async () => {
+    const properties: Record<string, object> = {}
+    for (let i = 0; i < 20_000; i++) properties[`p${i}`] = { $ref: "#a" }
+    const text = `{"title": "Note", "$defs": [{"$anchor": "a"}, {"$anchor": "a", "x": 1}], "properties": ${JSON.stringify(properties)}}`
+    const schema = readTypeSchema(SCHEMA, text)
+    const start = performance.now()
+    const { usable } = usableSchemas([schema])
+    expect(performance.now() - start).toBeLessThan(1000)
+    expect(follow(usable.get("Note")?.data ?? {}, "#a")).toEqual({ $anchor: "a" })
+  })
+
+  it("follows a $ref again after one too deep to follow", () => {
+    const $defs: Record<string, object> = { d20000: { $ref: "#" } }
+    for (let i = 0; i < 20_000; i++) $defs[`d${i}`] = { $ref: `#/$defs/d${i + 1}/$ref` }
+    const schema = { $defs }
+    expect(() => follow(schema, "#/$defs/d0/$ref")).toThrow(RangeError)
+    for (let i = 20_000; i >= 0; i -= 500) follow(schema, `#/$defs/d${i}/$ref`)
+    expect(follow(schema, "#/$defs/d1/$ref")).toBe(schema)
+  })
+
   it("reports a schema nested too deeply to check", async () => {
     const deep = `{"title": "Note", "x": ${"[".repeat(20_000)}${"]".repeat(20_000)}}`
     expect(await check(deep)).toEqual([
-      `${SCHEMA}:1:1 error okforest/type-schema This schema is nested too deeply to check.`,
+      `${SCHEMA}:1:1 error okforest/type-schema This schema is too deep to check: its values nest, or its \`$ref\`s lead to one another, thousands deep.`,
     ])
   })
 

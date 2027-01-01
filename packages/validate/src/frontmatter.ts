@@ -104,7 +104,10 @@ export function usableSchemas(types: readonly TypeSchema[]): UsableSchemas {
     try {
       dangling = refsIn(data).find(({ ref }) => follow(data, ref) === NOWHERE)
     } catch {
-      problem([], "This schema is nested too deeply to check.")
+      problem(
+        [],
+        "This schema is too deep to check: its values nest, or its `$ref`s lead to one another, thousands deep.",
+      )
       continue
     }
     if (dangling) {
@@ -224,35 +227,45 @@ function findingsOf(
 
 export const NOWHERE = Symbol("nowhere")
 
-/** What each `$ref` in a schema leads to, found once. One still being
- * followed leads nowhere: coming back to it is a cycle. */
+/** What each JSON Pointer in a schema's `$ref`s leads to, found once. One
+ * still being followed leads nowhere: coming back to it is a cycle. */
 const targets = new WeakMap<Record<string, unknown>, Map<string, unknown>>()
 
+/** What each `$anchor` in a schema names: the first, where two are the same. */
+const anchors = new WeakMap<Record<string, unknown>, Map<string, unknown>>()
+
 /** What a `$ref` leads to in the schema: a JSON Pointer (`#/...`), or an
- * `$anchor` it declares (`#name`); {@link NOWHERE} for anything else. */
+ * `$anchor` it declares (`#name`); {@link NOWHERE} for anything else. What it
+ * finds is kept, so the schema mustn't change afterwards. */
 export function follow(schema: Record<string, unknown>, ref: string): unknown {
   if (!ref.startsWith("#")) return NOWHERE
-  if (ref === "#" || ref.startsWith("#/")) {
-    const found = targets.get(schema) ?? new Map<string, unknown>()
-    targets.set(schema, found)
-    if (!found.has(ref)) {
-      found.set(ref, NOWHERE)
+  if (ref !== "#" && !ref.startsWith("#/")) {
+    const named = anchors.get(schema) ?? anchorsIn(schema)
+    anchors.set(schema, named)
+    return named.has(ref.slice(1)) ? named.get(ref.slice(1)) : NOWHERE
+  }
+  const found = targets.get(schema) ?? new Map<string, unknown>()
+  targets.set(schema, found)
+  if (!found.has(ref)) {
+    found.set(ref, NOWHERE)
+    try {
       found.set(ref, pointTo(schema, ref))
+    } catch (cause) {
+      found.delete(ref)
+      throw cause
     }
-    return found.get(ref)
   }
-  const anchored = (value: unknown): unknown => {
-    if (Array.isArray(value))
-      return value.map(anchored).find((found) => found !== NOWHERE) ?? NOWHERE
-    if (!isRecord(value)) return NOWHERE
-    if (value.$anchor === ref.slice(1)) return value
-    return (
-      Object.values(value)
-        .map(anchored)
-        .find((found) => found !== NOWHERE) ?? NOWHERE
-    )
+  return found.get(ref)
+}
+
+function anchorsIn(value: unknown, named = new Map<string, unknown>()): Map<string, unknown> {
+  if (isRecord(value) && typeof value.$anchor === "string" && !named.has(value.$anchor)) {
+    named.set(value.$anchor, value)
   }
-  return anchored(schema)
+  if (typeof value === "object" && value !== null) {
+    for (const item of Object.values(value)) anchorsIn(item, named)
+  }
+  return named
 }
 
 /** The value a JSON Pointer names in the schema, following `$ref`s on the

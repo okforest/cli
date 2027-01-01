@@ -229,9 +229,8 @@ export const status: Rule = {
   checkFile: eachConcept((concept, fm, context) => {
     const problem = reporter(context.report, concept)
     if (fm.status !== undefined && fm.status !== null && !isStatus(fm.status)) {
-      const hint = isStatus(String(fm.status).toLowerCase())
-        ? ` (use lowercase \`${String(fm.status).toLowerCase()}\`)`
-        : ""
+      const lower = typeof fm.status === "string" ? fm.status.toLowerCase() : undefined
+      const hint = isStatus(lower) ? ` (use lowercase \`${lower}\`)` : ""
       problem(
         ["status"],
         `\`status\` must be \`draft\`, \`stable\`, or \`deprecated\`${hint}; got ${show(fm.status)}, ` +

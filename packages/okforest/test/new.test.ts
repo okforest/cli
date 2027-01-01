@@ -239,6 +239,7 @@ describe("okforest new", () => {
     [["new", "Metric", "metrics/index.md"], "index.md is OKF's, not a concept"],
     [["new", "Metric", "C:/churn.md"], "isn't a markdown file in the tree"],
     [["new", "Metric", "c:\\churn.md"], "isn't a markdown file in the tree"],
+    [["new", "Metric", "C:/../churn.md"], "isn't a markdown file in the tree"],
     [["new", "Metric", "x/../C:churn.md"], "isn't a markdown file in the tree"],
     [["new", "Metric", ".okforest/types/x.md"], "names start with a dot"],
     [["new", "Metric", "metrics/.github/x.md"], "names start with a dot"],

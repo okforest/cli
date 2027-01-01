@@ -247,7 +247,7 @@ function buildConcept(
     return typeof value === "string" && value.trim() !== "" ? value : undefined
   }
   const verified = normalizeVerified(fm.verified)
-  const staleAfter = isAbsent(fm.stale_after) ? undefined : String(fm.stale_after)
+  const staleAfter = isAbsent(fm.stale_after) ? undefined : textOf(fm.stale_after)
   const generated = isRecord(fm.generated)
     ? {
         ...(typeof fm.generated.by === "string" ? { by: fm.generated.by } : {}),
@@ -272,7 +272,7 @@ function buildConcept(
     paths: pathFields(fm, file.locate).map(resolvePath),
     isStale: (now = new Date()) => isStaleAt(staleAfter, now),
   }
-  if (status === "unrecognized") fields.statusValue = String(fm.status)
+  if (status === "unrecognized") fields.statusValue = textOf(fm.status)
   const supersededBy = str("superseded_by")
   if (supersededBy !== undefined) fields.supersededBy = supersededBy
   for (const key of ["type", "title", "description", "resource"] as const) {
@@ -282,6 +282,16 @@ function buildConcept(
   if (staleAfter !== undefined) fields.staleAfter = staleAfter
   if (generated) fields.generated = generated
   return { ...file, ...fields }
+}
+
+/** Any value as text. A mapping can hold its own `toString`, which isn't a
+ * function, and JavaScript then throws rather than write it. */
+function textOf(value: unknown): string {
+  try {
+    return String(value)
+  } catch {
+    return Array.isArray(value) ? "[...]" : "{...}"
+  }
 }
 
 type ConceptFields = Pick<
