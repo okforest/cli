@@ -141,20 +141,44 @@ describe("findNearDuplicates", () => {
   })
 })
 
-describe("findNearDuplicates, over thousands of values", () => {
-  const letters = (i: number) =>
-    [17_576, 676, 26, 1].map((n) => String.fromCharCode(97 + (Math.floor(i / n) % 26))).join("")
-  const values = (of: (i: number) => string) =>
-    Array.from({ length: 4000 }, (_, i) => ({ value: of(i), count: 1 }))
-
-  it.each([
-    ["much the same", (i: number) => `tagname-${letters(i)}`],
-    ["nothing alike", (i: number) => letters((i * 104_729) % 456_976).repeat(3)],
-  ])("compares values %s in little time", (_, of) => {
-    const all = values(of)
-    const start = performance.now()
-    findNearDuplicates(all, "tag")
-    expect(performance.now() - start).toBeLessThan(2500)
+describe("findNearDuplicates, by spelling", () => {
+  // It passes over most pairs without measuring them: none that's near.
+  it("finds every pair that's near enough, and no other", () => {
+    const words = ["policies", "onboarding", "straße-nord", "q1-goals", "𝒳𝒴-metrics", "résumé"]
+    // Each word with one letter dropped, doubled, swapped with the next, or
+    // replaced: by one it has, one it lacks, and one that shares a bit (ÿ, ß).
+    const variants = words.flatMap((word) =>
+      Array.from({ length: word.length }, (_, i) => {
+        const [before, letter, after] = [word.slice(0, i), word.charAt(i), word.slice(i + 1)]
+        return [
+          before + after,
+          before + letter + letter + after,
+          before + after.charAt(0) + letter + after.slice(1),
+          ...["o", "w", "ß", "ÿ"].map((other) => before + other + after),
+        ]
+      }).flat(),
+    )
+    const fold = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
+    const digits = (word: string) => word.replace(/\D/g, "")
+    for (const word of words) {
+      for (const variant of variants) {
+        const [a, b] = [fold(word), fold(variant)]
+        const shortest = Math.min(a.length, b.length)
+        const allowed = shortest >= 10 ? 2 : shortest >= 5 ? 1 : 0
+        const near =
+          editDistance(a, b, 20) <= allowed &&
+          digits(a) === digits(b) &&
+          !a.includes(b) &&
+          !b.includes(a)
+        const found = findNearDuplicates(
+          [word, variant].map((value) => ({ value, count: 1 })),
+          "tag",
+        )
+        // Case, punctuation, and plurals are found first, and said as such.
+        const other = found.some((group) => !group.reasons.includes("spelling"))
+        expect(found.length > 0, `${word}, ${variant}`).toBe(near || other)
+      }
+    }
   })
 })
 

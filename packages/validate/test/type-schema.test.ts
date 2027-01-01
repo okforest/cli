@@ -1,4 +1,3 @@
-import { readTypeSchema } from "@okforest/okf"
 import { follow, usableSchemas } from "../src/frontmatter.js"
 import { concept, only } from "./helpers.js"
 
@@ -88,8 +87,9 @@ describe("okforest/type-schema", () => {
   it("finds a schema's anchors once, and the first of two the same", async () => {
     const properties: Record<string, object> = {}
     for (let i = 0; i < 20_000; i++) properties[`p${i}`] = { $ref: "#a" }
-    const text = `{"title": "Note", "$defs": [{"$anchor": "a"}, {"$anchor": "a", "x": 1}], "properties": ${JSON.stringify(properties)}}`
-    const schema = readTypeSchema(SCHEMA, text)
+    const $defs = [{ $anchor: "a" }, { $anchor: "a", x: 1 }]
+    const data = { title: "Note", $defs, properties }
+    const schema = { path: SCHEMA, text: "", data, name: "Note", locate: () => undefined }
     const start = performance.now()
     const { usable } = usableSchemas([schema])
     expect(performance.now() - start).toBeLessThan(1000)
