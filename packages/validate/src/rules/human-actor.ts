@@ -20,6 +20,7 @@ function nameIn(id: string): string {
  * `team-finance`. */
 function looksLikeGroup(id: string): boolean {
   const words = nameIn(id)
+    .normalize("NFC")
     .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2")
     .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, "$1 $2")
     .toLowerCase()
@@ -28,6 +29,11 @@ function looksLikeGroup(id: string): boolean {
   const last = words.at(-1) ?? ""
   return GROUP.test(last) || (words[0] === "team" && !ROLE.test(last))
 }
+
+/** The ID to suggest after `team:`: `finance` for `team-finance`, but an
+ * address as it is, or it would be another's. */
+const groupId = (id: string): string =>
+  id.includes("@") ? id : id.replace(/^team[-_.](?=[\p{L}\p{N}])/iu, "")
 
 /** Only `human:` makes a concept human-reviewed (OKF §5.3), and it's for one
  * person (§7). This guesses from a name, so it's OKForest's, not OKF's. */
@@ -44,7 +50,7 @@ export const humanActor: Rule = {
       if (!looksLikeGroup(id)) continue
       problem(
         path,
-        `${show(value)} looks like a group, but \`human:\` is for one person. Name the person, or use ${show(`team:${id.replace(/^team[-_.](?=.)/i, "")}`)}.${
+        `${show(value)} looks like a group, but \`human:\` is for one person. Name the person, or use ${show(`team:${groupId(id)}`)}.${
           path[0] === "verified" ? " A `team:` check counts as machine-confirmed." : ""
         }`,
       )

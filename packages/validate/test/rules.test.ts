@@ -597,6 +597,8 @@ describe("okforest/human-actor", () => {
     "human:FinanceTeam",
     "human:ITTeam",
     "human:tier2Team",
+    "human:cafe\u0301Team",
+    "human:S\u030cTeam",
     "human:@finance-team",
     "human:@acme/finance-team",
     "human:finance-team+alerts@acme.example",
@@ -640,9 +642,14 @@ describe("okforest/human-actor", () => {
     ["human:team-finance", "team:finance"],
     ["human:Team_Finance", "team:Finance"],
     ["human:team", "team:team"],
-  ])("suggests the group's name without a second team: %s", async (by, suggested) => {
-    expect(await verifiedBy(by)).toEqual([expect.stringContaining(`or use \`${suggested}\`.`)])
-  })
+    ["human:team--", "team:team--"],
+    ["human:team-finance@acme.example", "team:team-finance@acme.example"],
+  ])(
+    "suggests the group's name without a second team, and an address as it is: %s",
+    async (by, suggested) => {
+      expect(await verifiedBy(by)).toEqual([expect.stringContaining(`or use \`${suggested}\`.`)])
+    },
+  )
 
   it("checks who generated a concept and its sources' authors, and leaves what isn't an actor to okf/actor", async () => {
     expect(
