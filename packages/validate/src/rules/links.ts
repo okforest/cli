@@ -173,7 +173,7 @@ export const brokenLink: Rule = {
       const fromRoot =
         result === "missing" &&
         !EXPLICIT.test(value) &&
-        resolveField(file, `/${value}`, maybe ? paths.files : paths.all) === "ok"
+        resolveField(file, `/${value.trim()}`, maybe ? paths.files : paths.all) === "ok"
       if (maybe && !fromRoot) continue
       report({
         file: file.path,

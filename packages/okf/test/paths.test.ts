@@ -1,4 +1,4 @@
-import { globMatcher, globToRegExp } from "../src/index.js"
+import { globMatcher, globToRegExp, linkPath } from "../src/index.js"
 import { basename, dirname, isExternal, normalize } from "../src/paths.js"
 
 describe("paths", () => {
@@ -9,6 +9,13 @@ describe("paths", () => {
     expect(normalize("a/b", "../c/./d.md")).toBe("a/c/d.md")
     expect(normalize("/a//b/")).toBe("a/b")
     expect(normalize("a", "../../x")).toBeUndefined()
+  })
+
+  it("reads the path in a link", () => {
+    expect(linkPath(" ../my%20docs/a.md?plain=1#top ")).toBe("../my docs/a.md")
+    expect(linkPath("a.md?x\n/../b.md")).toBe("a.md")
+    expect(linkPath("100%/a.md")).toBe("100%/a.md")
+    expect(linkPath("#top")).toBe("")
   })
 
   it("recognizes external destinations", () => {
