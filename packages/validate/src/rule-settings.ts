@@ -74,23 +74,24 @@ export function readRuleSettings(
     }
 
     const setSeverity = (path: KeyPath, given: unknown) => {
-      const wanted = SEVERITIES.find((known) => known === given)
-      if (!wanted) {
-        const near =
-          typeof given === "string"
-            ? SEVERITIES.find((s) => s.startsWith(given) || editDistance(given, s, 1) <= 1)
-            : given === false
-              ? "off"
-              : undefined
-        const got =
-          given === "" ? "" : ` (got ${show(given)}${near ? `: did you mean \`${near}\`?` : ""})`
-        wrong(path, `\`${id}\` must be \`off\`, \`info\`, \`warning\`, or \`error\`${got}.`)
-      } else if (allowedSeverities(rule).includes(wanted)) {
+      const allowed = allowedSeverities(rule)
+      const wanted = allowed.find((known) => known === given)
+      if (wanted) {
         severity.set(id, wanted)
-      } else if (ALWAYS_ON.includes(id)) {
+        return
+      }
+      if (allowed.length === 1) {
+        wrong(
+          path,
+          `\`${id}\` can't be ${given === "" ? "empty" : show(given)}: OKF requires it, so it's always an error.`,
+        )
+      } else if (ALWAYS_ON.includes(id) && (given === "off" || given === false)) {
         wrong(path, `\`${id}\` can't be \`off\`: it finds mistakes in these settings.`)
       } else {
-        wrong(path, `\`${id}\` can't be \`${wanted}\`: OKF requires it, so it's always an error.`)
+        const near = nearestSeverity(given, allowed)
+        const hint = near ? `: did you mean \`${near}\`?` : ""
+        const got = given === "" ? "" : ` (got ${show(given)}${hint})`
+        wrong(path, `\`${id}\` must be one of ${allowed.map((s) => `\`${s}\``).join(", ")}${got}.`)
       }
     }
 
@@ -105,7 +106,7 @@ export function readRuleSettings(
       if (key === "severity") {
         setSeverity(path, option)
       } else if (!known.includes(key)) {
-        const near = known.find((k) => editDistance(key, k, 2) <= 2)
+        const near = nearest(key, known)
         unknown(
           path,
           near
@@ -129,17 +130,34 @@ export function readRuleSettings(
   return read
 }
 
-/** The rule whose name is nearest to one mistyped, if any is close: at most
- * two edits away, or one when it's short. Its set (`okf/` or `okforest/`) may
- * be the other, or missing. */
-function nearestRule(id: string, ids: readonly string[]): string | undefined {
-  const nameOf = (rule: string) => rule.slice(rule.lastIndexOf("/") + 1)
-  const name = nameOf(id)
-  for (const edits of name.length > 5 ? [0, 1, 2] : [0, 1]) {
-    const near = ids.find((known) => editDistance(name, nameOf(known), edits) <= edits)
-    if (near) return near
+/** The candidate nearest to a mistyped word, if any is close: at most two
+ * edits away, or one when the word is short. */
+function nearest(word: string, candidates: readonly string[]): string | undefined {
+  for (const edits of word.length > 5 ? [0, 1, 2] : [0, 1]) {
+    const near = candidates.find((candidate) => editDistance(word, candidate, edits) <= edits)
+    if (near !== undefined) return near
   }
   return undefined
+}
+
+/** `warn` for `warning`, `OFF` for `off`, or `false`, which is how some YAML
+ * reads `off`. */
+function nearestSeverity(
+  given: unknown,
+  allowed: readonly (Severity | "off")[],
+): string | undefined {
+  if (given === false) return allowed.find((severity) => severity === "off")
+  if (typeof given !== "string" || given === "") return undefined
+  const word = given.toLowerCase()
+  return allowed.find((severity) => severity.startsWith(word)) ?? nearest(word, allowed)
+}
+
+/** The rule whose name is nearest to one mistyped. Its set (`okf/` or
+ * `okforest/`) may be the other, or missing. */
+function nearestRule(id: string, ids: readonly string[]): string | undefined {
+  const nameOf = (rule: string) => rule.slice(rule.lastIndexOf("/") + 1)
+  const near = nearest(nameOf(id), ids.map(nameOf))
+  return near && ids.find((known) => nameOf(known) === near)
 }
 
 /**

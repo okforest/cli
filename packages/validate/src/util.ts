@@ -42,8 +42,18 @@ export function at(file: Pick<MarkdownFile, "locate">, path: KeyPath): Position 
 
 /** Render a value briefly for a message. */
 export function show(value: unknown): string {
-  const text = typeof value === "string" ? value : JSON.stringify(value)
+  const text = typeof value === "string" ? value : asJson(value)
   return `\`${text && text.length > 60 ? `${text.slice(0, 57)}...` : text}\``
+}
+
+function asJson(value: unknown): string {
+  if (typeof value === "number") return String(value)
+  try {
+    return JSON.stringify(value) ?? String(value)
+  } catch {
+    // YAML's aliases can make a list or mapping that holds itself.
+    return Array.isArray(value) ? "[...]" : "{...}"
+  }
 }
 
 export function describeType(value: unknown): string {

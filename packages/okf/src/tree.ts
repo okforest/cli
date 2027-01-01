@@ -1,6 +1,6 @@
 import { readMarkdownFile } from "./document.js"
 import type { RawLink } from "./markdown.js"
-import { basename, dirname, globToRegExp, isExternal, normalize } from "./paths.js"
+import { basename, dirname, globMatcher, isExternal, normalize } from "./paths.js"
 import {
   currentVerifications,
   deriveStatus,
@@ -419,8 +419,8 @@ export function declaredOkfVersion(rootIndexText: string | undefined): unknown {
 
 /** Whether a bundle path matches one of the settings' `ignore:` globs. */
 export function ignoreMatcher(globs: readonly string[]): (path: string) => boolean {
-  const patterns = globs.map(globToRegExp)
-  return (path) => patterns.some((pattern) => pattern.test(path))
+  const matchers = globs.map(globMatcher)
+  return (path) => matchers.some((matches) => matches(path))
 }
 
 /** `.okforest/settings.yaml`, read leniently: what the `okforest/settings`

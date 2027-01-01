@@ -1,5 +1,5 @@
-import { type Concept, globToRegExp, isRecord, type KeyPath } from "@okforest/okf"
-import type { CheckContext, Rule } from "../types.js"
+import { type Concept, globMatcher, isRecord, type KeyPath } from "@okforest/okf"
+import type { CheckContext, Rule, RuleOptions } from "../types.js"
 import { at, isOkf03, show } from "../util.js"
 
 /** A path that says where it starts: `/…`, `./…`, or `../…`. */
@@ -92,15 +92,51 @@ function resolveField(
   return resolved === "" || paths.has(resolved) ? "ok" : "missing"
 }
 
-/** Whether a link, as written, matches one of the globs a tree allows. A
- * leading `/` or `./` doesn't count, on either, nor does a link's `#heading`. */
-function allows(globs: readonly string[] | undefined): (target: string) => boolean {
-  const patterns = (globs ?? []).map(globToRegExp)
-  return (target) => {
-    const path = target.replace(/^\.?\//, "")
-    const file = path.replace(/[?#].*$/, "")
-    return patterns.some((pattern) => pattern.test(path) || pattern.test(file))
+/** A link as `allow` compares it: without its `?query` or `#heading`, decoded
+ * as it is to find the file, and with each `folder/..` taken out, so `apps/**`
+ * never covers `apps/../secret.md`. */
+function plainLink(link: string): string {
+  let path = link.trim().replace(/[?#].*$/s, "")
+  try {
+    path = decodeURIComponent(path)
+  } catch {
+    // Not percent-encoded after all: as written.
   }
+  const out: string[] = []
+  const segments = path.split("/")
+  segments.forEach((segment, i) => {
+    const last = i === segments.length - 1
+    if (segment === ".." && out.length > 0 && out.at(-1) !== "..") out.pop()
+    else if (segment === "..") out.push(segment)
+    else if (segment !== "" && segment !== ".") out.push(segment)
+    if (last && (segment === "" || segment === "." || segment === "..")) out.push("")
+  })
+  return `${path.startsWith("/") ? "/" : ""}${out.join("/")}`
+}
+
+const allowMatchers = new WeakMap<RuleOptions, (link: string) => boolean>()
+
+/** Whether a link matches one of the globs a tree allows, as links are
+ * written: one starting with `/` is from the tree's root, and matches only a
+ * glob that does too, or that starts with `**`. */
+function allowedBy(options: RuleOptions): (link: string) => boolean {
+  let allowed = allowMatchers.get(options)
+  if (!allowed) {
+    const globs = (options.allow ?? []).map((glob) => ({
+      rooted: glob.startsWith("/"),
+      anywhere: glob.startsWith("**"),
+      matches: globMatcher(glob),
+    }))
+    allowed = (link) => {
+      if (globs.length === 0) return false
+      const plain = plainLink(link)
+      const rooted = plain.startsWith("/")
+      const path = rooted ? plain.slice(1) : plain
+      return globs.some((glob) => (glob.anywhere || glob.rooted === rooted) && glob.matches(path))
+    }
+    allowMatchers.set(options, allowed)
+  }
+  return allowed
 }
 
 /** OKF §6.1: consumers tolerate broken links, so this is a warning, never an error. */
@@ -112,7 +148,7 @@ export const brokenLink: Rule = {
   options: { allow: "globs" },
   checkFile(file, context) {
     const { outline, options, report } = context
-    const allowed = allows(options.allow)
+    const allowed = allowedBy(options)
     for (const link of file.links) {
       if (link.kind !== "internal" || link.exists || allowed(link.target)) continue
       report({

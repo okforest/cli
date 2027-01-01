@@ -76,12 +76,51 @@ describe("a tree's rules", () => {
     ["false", " (got `false`: did you mean `off`?)"],
     ["loud", " (got `loud`)"],
     ['""', ""],
+    ["OFF", " (got `OFF`: did you mean `off`?)"],
   ])("refuses an unknown severity: %s", async (written, got) => {
     const result = await withRules(`  okforest/slug: ${written}\n`)
     expect(lines(result.findings)).toEqual([
-      `.okforest/settings.yaml:2:3 error okforest/settings \`okforest/slug\` must be \`off\`, \`info\`, \`warning\`, or \`error\`${got}.`,
+      `.okforest/settings.yaml:2:3 error okforest/settings \`okforest/slug\` must be one of \`off\`, \`info\`, \`warning\`, \`error\`${got}.`,
     ])
     expect(result.adjusted).toEqual([])
+  })
+
+  it.each([
+    ["okf/type", "warn", "`okf/type` can't be `warn`: OKF requires it, so it's always an error."],
+    ["okf/type", '""', "`okf/type` can't be empty: OKF requires it, so it's always an error."],
+    [
+      "okforest/settings",
+      "false",
+      "`okforest/settings` can't be `off`: it finds mistakes in these settings.",
+    ],
+    [
+      "okforest/settings",
+      "of",
+      "`okforest/settings` must be one of `info`, `warning`, `error` (got `of`).",
+    ],
+  ])("never suggests a severity the rule can't have: %s: %s", async (id, written, message) => {
+    expect(await found(`  ${id}: ${written}\n`)).toEqual([
+      `.okforest/settings.yaml:2:3 error okforest/settings ${message}`,
+    ])
+  })
+
+  it("reports a value that contains itself", async () => {
+    expect(await found("  okforest/slug: &a\n    - *a\n")).toEqual([
+      expect.stringContaining("(got `[...]`)"),
+    ])
+    expect(await found("  okforest/slug:\n    severity: &a\n      x: *a\n")).toEqual([
+      expect.stringContaining("(got `{...}`)"),
+    ])
+    expect(await found("  okforest/slug: .inf\n")).toEqual([
+      expect.stringContaining("(got `Infinity`)"),
+    ])
+  })
+
+  it("lists a settings rule it lowers, and not an OKF error it keeps", async () => {
+    const { adjusted } = await withRules("  okf/type: error\n  okforest/settings: info\n")
+    expect(adjusted).toEqual([
+      { ruleId: "okforest/settings", defaultSeverity: "error", severity: "info" },
+    ])
   })
 
   it("reports rules that aren't a mapping, and options a rule doesn't take", async () => {
@@ -159,8 +198,35 @@ describe("okf/broken-link's allow", () => {
   })
 
   it("allows links in the tree, and from any depth", async () => {
-    const body = "[a](/drafts/x.md) [b](./drafts/y.md) [c](../../../apps/z.ts)"
+    const body = "[a](drafts/x.md) [b](./drafts/y.md) [c](../../../apps/z.ts) [d](/apps/z.ts)"
     expect(await found(allow('drafts/, "**/apps/**"'), body)).toEqual([])
+  })
+
+  it("tells a link from the tree's root from one from the page's folder", async () => {
+    const body = "[a](/x/a.md) [b](x/b.md)"
+    expect(await found(allow('"/x/**"'), body)).toEqual([expect.stringContaining("`x/b.md`")])
+    expect(await found(allow('"x/**"'), body)).toEqual([expect.stringContaining("`/x/a.md`")])
+  })
+
+  it.each([
+    "../../apps/../../secret.md",
+    "../../apps/%2e%2e/%2E%2E/secret.md",
+    "../../apps/..%2F../secret.md",
+    "../../secret.md#../../apps/x",
+    "../../secret.md?/apps/x",
+  ])("doesn't let a link climb out of what's allowed: %s", async (link) => {
+    expect(await found(allow('"../../apps/**"'), `[a](${link})`)).toHaveLength(1)
+  })
+
+  it("matches a link's path however it's encoded, without its query", async () => {
+    const body = "[a](../My%20Docs/x.ts?plain=1#L3) [b](<../My Docs/y.ts>) [c](../100%/z.ts)"
+    expect(await found(allow('"../My Docs/*.ts", "../100%/"'), body)).toEqual([])
+  })
+
+  it("keeps the globs that are well formed", async () => {
+    expect(await found(allow('"../x/**", 42'), "[a](../x/y.ts)")).toEqual([
+      expect.stringContaining("Each `allow` entry must be a glob string."),
+    ])
   })
 
   it("allows a path in the front matter", async () => {
