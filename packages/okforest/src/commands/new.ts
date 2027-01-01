@@ -1,5 +1,5 @@
 import { access, mkdir, readFile, writeFile } from "node:fs/promises"
-import { dirname, posix, resolve } from "node:path"
+import { dirname, join, posix, resolve } from "node:path"
 import { startPage, TYPES_FOLDER } from "@okforest/okf"
 import { type ValidationResult, validate } from "@okforest/validate"
 import { parseOptions } from "../args.js"
@@ -17,8 +17,8 @@ description given replace the template's. A type without a template starts
 with just its type, title, and description. When the file's folder has an
 index.md, the new concept is listed in it; a folder it creates gets an
 index.md listing the page, and is listed in its parent's. Then the new page
-is checked, so what's left to fill in shows at once. It warns when the root has neither an
-index.md nor a .okforest folder, so may not be a tree's.
+is checked, so what's left to fill in shows at once. It warns when the
+root has neither an index.md nor a .okforest folder, so may not be a tree's.
 
 Options
   --title <title>        The concept's title.
@@ -109,12 +109,17 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
       `${listed ? `, listed in ${index}` : ""}.\n\n`,
   )
   if (!isRoot) {
-    const inside = posix.join(root.replaceAll("\\", "/"), BUNDLE)
-    const suggestion = (await exists(resolve(io.cwd, inside, "index.md")))
-      ? ` The tree in ${inside} may be the one you meant: delete ${path}, and run it again with \`--root ${inside}\`.`
-      : " If the tree is elsewhere, move the page there, or delete it and name the tree's root with `--root <path>`."
+    const inside = join(root, BUNDLE)
+    const found = await exists(resolve(io.cwd, inside, "index.md"))
+    // All it made, from the current directory: a folder it created holds only
+    // the page and the indexes that list it.
+    const undo =
+      `delete \`${join(root, created[0] ?? path)}\`` +
+      `${listed ? `, take its entry out of \`${join(root, index)}\`,` : ""}`
     io.stderr(
-      `okforest: warning: ${resolve(io.cwd, root)} may not be a tree's root: it has no index.md or .okforest folder.${suggestion}\n`,
+      `okforest: warning: ${resolve(io.cwd, root)} may not be a tree's root: it has no index.md or .okforest folder. ` +
+        `${found ? `If you meant the tree in \`${inside}\`` : "If the tree is elsewhere"}, ${undo} ` +
+        `and run this again with \`--root ${!found ? "<path>" : /\s/.test(inside) ? `"${inside}"` : inside}\`.\n`,
     )
   }
   const result = await validate(await loadTree(root, io))

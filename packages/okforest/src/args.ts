@@ -12,8 +12,11 @@ export function parseOptions<const T extends Options>(args: readonly string[], o
     return parseArgs({ args: [...args], options: all, allowPositionals: true, strict: true })
   } catch (error) {
     if ((error as { code?: unknown }).code !== "ERR_PARSE_ARGS_UNKNOWN_OPTION") throw error
-    // Node names the option only in its message: "Unknown option '--fromat'. ..."
-    const option = /'(-[^']*)'/.exec((error as Error).message)?.[1] ?? ""
+    // The error names the option only in its message; the tokens have it.
+    const { tokens } = parseArgs({ args: [...args], options: all, strict: false, tokens: true })
+    const unknown = tokens.find((t) => t.kind === "option" && !Object.hasOwn(all, t.name))
+    if (unknown?.kind !== "option") throw error
+    const option = unknown.rawName
     const near = closest(
       option,
       Object.keys(all).map((name) => `--${name}`),

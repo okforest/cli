@@ -74,14 +74,14 @@ one, and shows what's left to fill in on it. Run it from the tree's root
 folder, or name that with `--root` (`okf`, in a repository `okforest init`
 made); it warns when the folder doesn't look like a tree's root.
 
-Every command exits 0 when it succeeds, and 2 when it couldn't run, with the
-reason on stderr; only `validate` exits 1.
-
 **`okforest types init [path] [--type <type>]... [--dry-run]`** drafts a
 [type schema](#type-schemas) for each type in use that has none, from what its
 concepts hold: each field beyond OKF's, typed by its values, with a format,
 allowed values, or `required` where every concept agrees, so they all match
 it. It never overwrites a file; `--dry-run` prints the drafts instead.
+
+Every command exits 0 when it succeeds, and 2 when it couldn't run, with the
+reason on stderr; only `validate` exits 1.
 
 ### Diagram checks
 

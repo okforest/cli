@@ -115,16 +115,29 @@ describe("okforest new", () => {
     expect(await read("metrics/index.md")).toBe("# Metrics\n* [arr](arr.md)\n")
   })
 
-  it("warns when the folder may not be a tree's root, and suggests the tree in okf/", async () => {
-    const elsewhere = await run(["new", "Note", "a.md"], { cwd: work })
-    expect(elsewhere.code).toBe(0)
-    expect(elsewhere.stderr).toBe(
+  it("warns when the folder may not be a tree's root", async () => {
+    const { code, stderr } = await run(["new", "Note", "a.md"], { cwd: work })
+    expect(code).toBe(0)
+    expect(stderr).toBe(
       `okforest: warning: ${work} may not be a tree's root: it has no index.md or .okforest folder. ` +
-        "If the tree is elsewhere, move the page there, or delete it and name the tree's root with `--root <path>`.\n",
+        "If the tree is elsewhere, delete `a.md` and run this again with `--root <path>`.\n",
     )
-    await write("okf/index.md", "# Acme\n")
-    expect((await run(["new", "Note", "b.md"], { cwd: work })).stderr).toContain(
-      "The tree in okf may be the one you meant: delete b.md, and run it again with `--root okf`.",
+  })
+
+  it("suggests the tree in okf/, and says what to undo from the current directory", async () => {
+    await write("my repo/okf/index.md", "# Acme\n")
+    const root = ["--root", "my repo"]
+    const first = await run(["new", "Note", "notes/2027/a.md", ...root], { cwd: work })
+    const inside = join("my repo", "okf")
+    expect(first.stderr).toContain(
+      `If you meant the tree in \`${inside}\`, delete \`${join("my repo", "notes")}\` ` +
+        `and run this again with \`--root "${inside}"\`.`,
+    )
+    // The folder is there now, with an index that lists the next page.
+    const second = await run(["new", "Note", "notes/b.md", ...root], { cwd: work })
+    expect(second.stderr).toContain(
+      `delete \`${join("my repo", "notes/b.md")}\`, take its entry out of ` +
+        `\`${join("my repo", "notes/index.md")}\`, and run this again`,
     )
   })
 

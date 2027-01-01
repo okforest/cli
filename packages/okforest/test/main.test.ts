@@ -54,9 +54,23 @@ describe("okforest", () => {
   })
 
   it("suggests nothing for a word that isn't close", async () => {
-    for (const args of [["lint"], ["run"], ["validate", "--json"], ["validate", "-x"]]) {
+    for (const args of [
+      ["lint"],
+      ["run"],
+      ["invite"],
+      ["validate", "--json"],
+      ["init", "--rename"],
+    ]) {
       expect((await run(args)).stderr).not.toContain("Did you mean")
     }
+  })
+
+  it.each([
+    [["validate", "-hx"], "-x"],
+    [["types", "init", "--no-dry-run"], "--no-dry-run"],
+    [["validate", "--format'x"], "--format'x"],
+  ])("names the unknown option in %j", async (args, option) => {
+    expect((await run(args)).stderr).toContain(`okforest: Unknown option \`${option}\`.`)
   })
 
   it("lists its exit codes, and validate's", async () => {
