@@ -141,6 +141,23 @@ describe("findNearDuplicates", () => {
   })
 })
 
+describe("findNearDuplicates, over thousands of values", () => {
+  const letters = (i: number) =>
+    [17_576, 676, 26, 1].map((n) => String.fromCharCode(97 + (Math.floor(i / n) % 26))).join("")
+  const values = (of: (i: number) => string) =>
+    Array.from({ length: 4000 }, (_, i) => ({ value: of(i), count: 1 }))
+
+  it.each([
+    ["much the same", (i: number) => `tagname-${letters(i)}`],
+    ["nothing alike", (i: number) => letters((i * 104_729) % 456_976).repeat(3)],
+  ])("compares values %s in little time", (_, of) => {
+    const all = values(of)
+    const start = performance.now()
+    findNearDuplicates(all, "tag")
+    expect(performance.now() - start).toBeLessThan(2500)
+  })
+})
+
 describe("editDistance", () => {
   it("counts insertions, deletions, substitutions, and swaps as one edit each", () => {
     expect(editDistance("metric", "metric", 2)).toBe(0)

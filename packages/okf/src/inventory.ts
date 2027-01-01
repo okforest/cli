@@ -124,6 +124,7 @@ export function findNearDuplicates(
   const folded = counts.map((c) => c.value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""))
   const singular = folded.map(singularize)
   const digits = folded.map((word) => word.replace(/\D/g, ""))
+  const letters = folded.map(letterSet)
   for (let i = 0; i < counts.length; i++) {
     for (let j = i + 1; j < counts.length; j++) {
       const a = folded[i] as string
@@ -137,12 +138,19 @@ export function findNearDuplicates(
       else if (digits[i] === digits[j]) {
         const shortest = Math.min(a.length, b.length)
         const allowed = shortest >= 10 ? 2 : shortest >= 5 ? 1 : 0
+        // Most pairs are told apart by their letters alone: an edit takes at
+        // most one away and brings at most one in.
         if (
-          allowed > 0 &&
-          editDistance(a, b, allowed) <= allowed &&
-          !a.includes(b) &&
-          !b.includes(a)
+          allowed === 0 ||
+          Math.abs(a.length - b.length) > allowed ||
+          bits((letters[i] as number) ^ (letters[j] as number)) > 2 * allowed
         ) {
+          continue
+        }
+        // Grouped already, by spelling too: nothing to add.
+        const root = find(i)
+        if (root === find(j) && reasons.get(root)?.has("spelling")) continue
+        if (editDistance(a, b, allowed) <= allowed && !a.includes(b) && !b.includes(a)) {
           union(i, j, "spelling")
         }
       }
@@ -164,6 +172,20 @@ export function findNearDuplicates(
       values: members.map((i) => counts[i] as Count),
       reasons: order.filter((r) => reasons.get(root)?.has(r)),
     }))
+}
+
+/** The characters a word has, as a set of 32 bits: characters may share one. */
+function letterSet(word: string): number {
+  let set = 0
+  for (let i = 0; i < word.length; i++) set |= 1 << (word.charCodeAt(i) % 32)
+  return set
+}
+
+/** How many bits a number has set. */
+function bits(value: number): number {
+  let count = 0
+  for (let rest = value; rest !== 0; rest &= rest - 1) count++
+  return count
 }
 
 function singularize(word: string): string {
@@ -199,7 +221,8 @@ function distanceWithin(a: string, b: string, limit: number): number {
   const over = limit + 1
   if (a === "" || b === "") return Math.min(a.length + b.length, over)
   let before: number[] = []
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j)
+  // Row 0, as far as the rows after it read.
+  let previous = Array.from({ length: Math.min(b.length, over) + 1 }, (_, j) => j)
   let current: number[] = []
   for (let i = 1; i <= a.length; i++) {
     const first = Math.max(1, i - limit)
