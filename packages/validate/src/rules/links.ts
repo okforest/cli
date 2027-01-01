@@ -1,4 +1,11 @@
-import { type Concept, globMatcher, isRecord, type KeyPath, linkPath } from "@okforest/okf"
+import {
+  type Concept,
+  globMatcher,
+  isExternal,
+  isRecord,
+  type KeyPath,
+  linkPath,
+} from "@okforest/okf"
 import type { CheckContext, Rule, RuleOptions } from "../types.js"
 import { at, isOkf03, show } from "../util.js"
 
@@ -12,7 +19,7 @@ const EXPLICIT = /^(?:\/|\.\.?\/)/
  * (Google's 0.2 samples wrote bundle-root paths that way, which 0.3 lets a
  * 0.2 bundle keep, §12.1), so it's left alone. A `sources[].resource` may be
  * a scope descriptor rather than a path (§5.1), so a bare one is only `maybe`
- * a path; a value with a URI scheme is never one.
+ * a path; a URL (`https:…`, or `//host/…`) is never one.
  */
 function pathFields(
   concept: Concept,
@@ -40,8 +47,8 @@ function pathFields(
   return fields.filter(
     (f): f is typeof f & { value: string } =>
       typeof f.value === "string" &&
-      (EXPLICIT.test(f.value) ||
-        (f.bare && f.value.trim() !== "" && !/^[a-z][a-z0-9+.-]*:/i.test(f.value))),
+      !isExternal(f.value.trim()) &&
+      (EXPLICIT.test(f.value) || (f.bare && f.value.trim() !== "")),
   )
 }
 

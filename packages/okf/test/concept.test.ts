@@ -178,11 +178,20 @@ describe("trust and lifecycle helpers", () => {
     expect(parseTimestamp("2026-06-30T14:00:00Z")).toBe(Date.UTC(2026, 5, 30, 14))
     expect(parseTimestamp("2026-06-30T14:00:00.5+02:00")).toBe(Date.UTC(2026, 5, 30, 12, 0, 0, 500))
     expect(parseTimestamp("2026-06-30 14:00:00z")).toBe(Date.UTC(2026, 5, 30, 14))
+    // ISO 8601 forms OKF 0.2 allowed, and a leap second.
+    expect(parseTimestamp("2026-06-30T14:00Z")).toBe(Date.UTC(2026, 5, 30, 14))
+    expect(parseTimestamp("2026-06-30T14:00:00-0530")).toBe(Date.UTC(2026, 5, 30, 19, 30))
+    expect(parseTimestamp("2026-06-30T14:00:00.1239Z")).toBe(Date.UTC(2026, 5, 30, 14, 0, 0, 123))
+    expect(parseTimestamp("2016-12-31T23:59:60Z")).toBe(Date.UTC(2017, 0, 1))
     for (const bad of [
       "2026-06-30T24:00:00Z",
       "2026-06-30T14:60:00Z",
-      "2026-06-30T23:59:60Z",
+      "2026-06-30T23:59:61Z",
       "2026-06-30T14:00:00",
+      "2026-06-30T14:00",
+      "2026-06-30T14Z",
+      "2026-06-30T14:00:00+24:00",
+      "2026-06-30T14:00:00+01:60",
       "2026-02-30",
       "June 30, 2026",
       "2026-6-30",

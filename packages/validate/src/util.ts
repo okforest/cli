@@ -1,38 +1,37 @@
-import { type KeyPath, type MarkdownFile, okfVersionAtLeast, type Position } from "@okforest/okf"
+import {
+  type KeyPath,
+  type MarkdownFile,
+  okfVersionAtLeast,
+  type Position,
+  parseTimestamp,
+} from "@okforest/okf"
 import type { CheckContext } from "./types.js"
 
-const DATETIME =
-  /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:[Zz]|[+-](\d{2}):?(\d{2}))$/
-
-/** An ISO 8601 datetime with an explicit UTC offset (spec §5), on a real calendar date. */
 /** Whether a tree declares OKF 0.3 or later (spec §12): its rules apply.
  * A tree on 0.2, or no version (§12.1), keeps 0.2's. */
 export function isOkf03(context: CheckContext): boolean {
   return okfVersionAtLeast(context.outline.okfVersion, "0.3")
 }
 
-export function isDatetime(value: unknown): boolean {
-  if (typeof value !== "string") return false
-  const m = DATETIME.exec(value)
-  if (!m) return false
-  const [year, month, day, hour, minute, second, offsetHours, offsetMinutes] = m
-    .slice(1)
-    .map((part) => (part === undefined ? 0 : Number(part))) as number[]
-  const date = new Date(Date.UTC(year as number, (month as number) - 1, day))
+/** An ISO 8601 date-time with an explicit UTC offset (spec §5), which
+ * `parseTimestamp` reads as one instant. */
+export function isDatetime(value: unknown): value is string {
   return (
-    date.getUTCMonth() === (month as number) - 1 &&
-    date.getUTCDate() === day &&
-    (hour as number) < 24 &&
-    (minute as number) < 60 &&
-    (second as number) < 61 &&
-    (offsetHours as number) < 24 &&
-    (offsetMinutes as number) < 60
+    typeof value === "string" &&
+    /^[\d-]+[Tt]\S+$/.test(value) &&
+    parseTimestamp(value) !== undefined
   )
+}
+
+/** Whether a date-time is written in full, as RFC 3339 and so OKF 0.3 (§5)
+ * require: with its seconds, and a colon in its offset. */
+export function isFullDatetime(value: string): boolean {
+  return /:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/.test(value)
 }
 
 /** A real calendar date in `YYYY-MM-DD` form. */
 export function isIsoDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && isDatetime(`${value}T00:00:00Z`)
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && parseTimestamp(value) !== undefined
 }
 
 /** Where a frontmatter key is, falling back to the start of the file. */

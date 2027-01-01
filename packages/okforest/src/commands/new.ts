@@ -83,15 +83,16 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
 
   // Each folder it created gets an index.md listing what's in it, and the
   // outermost is listed in its parent's index.md, when that has one.
-  const label = (values.title ?? name.slice(0, -".md".length)).replace(/[[\]]/g, "\\$&")
-  let entry = `* [${label}](${name})${values.description ? ` - ${values.description}` : ""}`
+  const label = oneLine(values.title ?? "") || name.slice(0, -".md".length)
+  const description = oneLine(values.description ?? "")
+  let entry = `* ${link(label, name)}${description ? ` - ${description}` : ""}`
   const written: string[] = []
   for (const folder of created.toReversed()) {
     const heading = folderTitle(posix.basename(folder))
     const index = `${folder}/index.md`
     await writeFile(resolve(io.cwd, root, index), `# ${heading}\n\n${entry}\n`, { flag: "wx" })
     written.push(index)
-    entry = `* [${heading}](${posix.basename(folder)}/index.md)`
+    entry = `* ${link(heading, `${posix.basename(folder)}/index.md`)}`
   }
   const parent = posix.dirname(created[0] ?? path)
   const index = parent === "." ? "index.md" : `${parent}/index.md`
@@ -135,7 +136,18 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
  * "Customer support". */
 function folderTitle(name: string): string {
   const words = name.replace(/[-_]+/g, " ").trim()
-  return (words.charAt(0).toUpperCase() + words.slice(1)).replace(/[[\]]/g, "\\$&")
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** Text for an index entry, which is one line. */
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim()
+
+/** A markdown link, with what would end its label or path early escaped. */
+function link(label: string, path: string): string {
+  const encode = (char: string) =>
+    char === "(" ? "%28" : char === ")" ? "%29" : encodeURIComponent(char)
+  const target = path.replace(/[\s%#?:()<>\\]/g, encode)
+  return `[${label.replace(/[\\[\]]/g, "\\$&")}](${target})`
 }
 
 /** A result narrowed to the new page (and its index), counted again. */

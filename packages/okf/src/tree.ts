@@ -455,7 +455,7 @@ export function readSettings(text: string | undefined): TreeSettings | undefined
  * reports (text that isn't JSON) leaves `data` undefined. Keys are located
  * by reading the text as YAML, which JSON is. */
 export function readTypeSchema(path: string, text: string): TypeSchema {
-  const source = text.replace(/^﻿/, "")
+  const source = text.replace(/^\uFEFF/, "")
   const { locate } = parseYaml(source.replace(/\r\n?/g, "\n"), 1)
   let data: unknown
   let error: Diagnostic | undefined

@@ -170,7 +170,9 @@ describe("checkFrontmatter", () => {
     const src = join(import.meta.dirname, "..", "src")
     const imports = (file: string) =>
       [
-        ...readFileSync(join(src, file), "utf8").matchAll(/^import (?!type ).* from "([^"]+)"/gm),
+        ...readFileSync(join(src, file), "utf8").matchAll(
+          /^import (?!type )[^"]* from "([^"]+)"/gm,
+        ),
       ].map((m) => m[1])
     expect(imports("frontmatter.ts")).toEqual([
       "@cfworker/json-schema",

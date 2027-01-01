@@ -9,7 +9,16 @@ import {
   visit,
 } from "@okforest/okf"
 import type { CheckContext, Report, Rule } from "../types.js"
-import { at, describeType, isDatetime, isIsoDate, isOkf03, show, slugify } from "../util.js"
+import {
+  at,
+  describeType,
+  isDatetime,
+  isFullDatetime,
+  isIsoDate,
+  isOkf03,
+  show,
+  slugify,
+} from "../util.js"
 import { headingText } from "./conformance.js"
 
 /** A rule's {@link Rule.checkFile} that runs `fn` for each concept with
@@ -247,18 +256,28 @@ export const status: Rule = {
 
 /** Every timestamp-valued key the spec defines (OKF §5). OKF 0.3 accepts a
  * date, the start of that day in UTC, and says 0.2 bundles that hold one
- * stay valid, so every version does. */
+ * stay valid, so every version does. 0.3 takes a date-time only as RFC 3339
+ * writes it; 0.2 asked for ISO 8601, which has shorter forms. */
 export const datetime: Rule = {
   id: "okf/datetime",
   severity: "error",
   description:
     "Timestamps are ISO 8601 date-times with an explicit UTC offset, e.g. `2026-06-30T14:00:00Z`, or dates, e.g. `2026-06-30` (OKF §5).",
-  checkFile: eachConcept((concept, fm, { report }) => {
-    const problem = reporter(report, concept)
+  checkFile: eachConcept((concept, fm, context) => {
+    const problem = reporter(context.report, concept)
     const check = (value: unknown, path: KeyPath) => {
-      if (value === undefined || isDatetime(value)) return
+      if (value === undefined) return
       if (typeof value === "string" && isIsoDate(value)) return
       const name = keyName(path)
+      if (isDatetime(value)) {
+        if (isFullDatetime(value) || !isOkf03(context)) return
+        problem(
+          path,
+          `\`${name}\` must be written in full under OKF 0.3, with its seconds and a colon in any offset, ` +
+            `such as \`2026-12-31T00:00:00Z\` or \`2026-12-31T00:00:00+01:00\` (got ${show(value)}).`,
+        )
+        return
+      }
       problem(
         path,
         `\`${name}\` must be an ISO 8601 date-time with an explicit UTC offset, such as ` +

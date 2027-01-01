@@ -499,7 +499,7 @@ title: History
 
   "okf/datetime": {
     title: "Timestamps carry a UTC offset",
-    why: `OKF's timestamps (\`generated.at\`, \`verified.at\`, \`stale_after\`, and the sources' \`last_modified\` and \`usage_window\`) are ISO 8601 date-times with an explicit UTC offset, such as \`2026-06-30T14:00:00Z\`, or dates, such as \`2026-06-30\`, which mean the start of that day in UTC ([§5](${SPEC}#5-provenance-trust-and-lifecycle)). Either way an instant means the same everywhere, and whether a concept is stale is a plain comparison ([§5.5](${SPEC}#55-lifecycle-stale_after)). A time with no offset depends on where it's read.`,
+    why: `OKF's timestamps (\`generated.at\`, \`verified.at\`, \`stale_after\`, and the sources' \`last_modified\` and \`usage_window\`) are ISO 8601 date-times with an explicit UTC offset, such as \`2026-06-30T14:00:00Z\`, or dates, such as \`2026-06-30\`, which mean the start of that day in UTC ([§5](${SPEC}#5-provenance-trust-and-lifecycle)). OKF 0.3 wants a date-time written in full, as RFC 3339 has it: with its seconds, and a colon in an offset such as \`+01:00\`. Either way an instant means the same everywhere, and whether a concept is stale is a plain comparison ([§5.5](${SPEC}#55-lifecycle-stale_after)). A time with no offset depends on where it's read.`,
     example: {
       file: "churn.md",
       fails: churn("stale_after: 2026-12-31T00:00:00\n"),

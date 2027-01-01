@@ -33,7 +33,13 @@ export async function initCommand(args: readonly string[], io: Io): Promise<numb
   }
 
   const target = resolve(io.cwd, path)
-  const existing = await readdir(target).catch(() => [] as string[])
+  const existing = await readdir(target).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return []
+    if (error.code === "ENOTDIR") {
+      throw new UsageError(`Not a directory: ${path} (give a new or empty folder).`)
+    }
+    throw new UsageError(`Could not read ${path}: ${error.message}`)
+  })
   const blocking = existing.filter((name) => name !== ".git" && name !== ".DS_Store")
   if (blocking.length > 0) {
     throw new UsageError(

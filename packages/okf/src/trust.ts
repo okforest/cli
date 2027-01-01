@@ -17,30 +17,35 @@ export function isStatus(value: unknown): value is Status {
   return STATUSES.includes(value as Status)
 }
 
+const TIMESTAMP =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(?:[Zz]|([+-])(\d{2}):?(\d{2})))?$/
+
 /**
- * A timestamp as OKF writes it (spec §5): an RFC 3339 date-time with an
- * offset, or a date only, which is the start of that day in UTC. Milliseconds
- * since the epoch, or undefined for any other form (a date-time without an
- * offset, a date that doesn't exist, a number).
+ * A timestamp as OKF writes it (spec §5): a date-time with an offset, or a
+ * date only, which is the start of that day in UTC. Milliseconds since the
+ * epoch, or undefined for any other form (a date-time without an offset, a
+ * date that doesn't exist, a number).
+ *
+ * It reads every form that says one instant, not only RFC 3339's, which OKF
+ * 0.3 requires: 0.2 asked for ISO 8601, which may leave out the seconds and
+ * the offset's colon. So whatever `okf/datetime` accepts is read here.
  */
 export function parseTimestamp(value: unknown): number | undefined {
   if (typeof value !== "string") return undefined
-  const match =
-    /^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2}):(\d{2})(\.\d+)?([Zz]|[+-]\d{2}:\d{2}))?$/.exec(
-      value.trim(),
-    )
+  const match = TIMESTAMP.exec(value.trim())
   if (!match) return undefined
-  const [, year, month, day, hour, minute, second] = match
-  const date = Date.UTC(Number(year), Number(month) - 1, Number(day))
+  const part = (group: number) => Number(match[group] ?? 0)
+  const date = Date.UTC(part(1), part(2) - 1, part(3))
   const check = new Date(date)
-  if (check.getUTCMonth() !== Number(month) - 1 || check.getUTCDate() !== Number(day)) {
-    return undefined
-  }
-  if (hour === undefined) return date
-  if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 60) return undefined
-  // The pattern requires an offset with a time, so this reads one instant.
-  const instant = Date.parse(value.trim().replace(" ", "T"))
-  return Number.isNaN(instant) ? undefined : instant
+  if (check.getUTCMonth() !== part(2) - 1 || check.getUTCDate() !== part(3)) return undefined
+  const [hour, minute, second] = [part(4), part(5), part(6)]
+  // A leap second, `23:59:60`, is the start of the next minute.
+  if (hour > 23 || minute > 59 || second > 60) return undefined
+  const [offsetHour, offsetMinute] = [part(9), part(10)]
+  if (offsetHour > 23 || offsetMinute > 59) return undefined
+  const offset = (offsetHour * 60 + offsetMinute) * (match[8] === "-" ? -1 : 1)
+  const milliseconds = Number((match[7] ?? "").slice(0, 3).padEnd(3, "0"))
+  return date + ((hour * 60 + minute - offset) * 60 + second) * 1000 + milliseconds
 }
 
 /**
