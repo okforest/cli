@@ -1,9 +1,10 @@
 import { access, mkdir, readFile, writeFile } from "node:fs/promises"
-import { dirname, posix, resolve } from "node:path"
-import { parseArgs } from "node:util"
+import { dirname, join, posix, resolve } from "node:path"
 import { startPage, TYPES_FOLDER } from "@okforest/okf"
 import { type ValidationResult, validate } from "@okforest/validate"
+import { parseOptions } from "../args.js"
 import { EXIT, type Io, UsageError } from "../io.js"
+import { BUNDLE } from "../starter.js"
 import { loadTree } from "../tree.js"
 import { toText } from "./validate.js"
 
@@ -16,7 +17,8 @@ description given replace the template's. A type without a template starts
 with just its type, title, and description. When the file's folder has an
 index.md, the new concept is listed in it; a folder it creates gets an
 index.md listing the page, and is listed in its parent's. Then the new page
-is checked, so what's left to fill in shows at once.
+is checked, so what's left to fill in shows at once. It warns when the
+root has neither an index.md nor a .okforest folder, so may not be a tree's.
 
 Options
   --title <title>        The concept's title.
@@ -25,16 +27,10 @@ Options
 `
 
 export async function newCommand(args: readonly string[], io: Io): Promise<number> {
-  const { values, positionals } = parseArgs({
-    args: [...args],
-    options: {
-      title: { type: "string" },
-      description: { type: "string" },
-      root: { type: "string" },
-      help: { type: "boolean", short: "h" },
-    },
-    allowPositionals: true,
-    strict: true,
+  const { values, positionals } = parseOptions(args, {
+    title: { type: "string" },
+    description: { type: "string" },
+    root: { type: "string" },
   })
   if (values.help) {
     io.stdout(HELP)
@@ -63,6 +59,11 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
   const tree = await loadTree(root, io)
   const target = resolve(io.cwd, root, path)
   if (await exists(target)) throw new UsageError(`${path} exists already.`)
+  const isRoot =
+    tree.files.includes("index.md") || (await exists(resolve(io.cwd, root, ".okforest")))
+  // Looked for now: the page may be the first in an okf/ it creates.
+  const inside = join(root, BUNDLE)
+  const hasInside = await exists(resolve(io.cwd, inside, "index.md"))
   const template = tree.templates.find((t) => t.name === type && t.frontmatter)
   const text = startPage(
     {
@@ -110,6 +111,18 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
       `${created.length > 0 ? `, with ${written.slice(0, created.length).toReversed().join(" and ")}` : ""}` +
       `${listed ? `, listed in ${index}` : ""}.\n\n`,
   )
+  if (!isRoot) {
+    // All it made, from the current directory: a folder it created holds only
+    // the page and the indexes that list it.
+    const undo =
+      `delete \`${join(root, created[0] ?? path)}\`` +
+      `${listed ? `, take its entry out of \`${join(root, index)}\`,` : ""}`
+    io.stderr(
+      `okforest: warning: ${resolve(io.cwd, root)} may not be a tree's root: it has no index.md or .okforest folder. ` +
+        `${hasInside ? `If you meant the tree in \`${inside}\`` : "If the tree is elsewhere"}, ${undo} ` +
+        `and run this again with \`--root ${!hasInside ? "<path>" : /\s/.test(inside) ? `"${inside}"` : inside}\`.\n`,
+    )
+  }
   const result = await validate(await loadTree(root, io))
   const mine = result.findings.filter((f) => f.file === path || written.includes(f.file))
   if (mine.length > 0) {

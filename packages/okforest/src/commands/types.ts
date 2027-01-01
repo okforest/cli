@@ -3,6 +3,7 @@ import { join, resolve } from "node:path"
 import { type Concept, TYPES_FOLDER, typeSlug } from "@okforest/okf"
 import { draftTypeSchema } from "@okforest/validate"
 import { parseCommand } from "../args.js"
+import { closest, didYouMean } from "../closest.js"
 import { EXIT, type Io, UsageError, VERSION } from "../io.js"
 import { loadTree } from "../tree.js"
 
@@ -40,8 +41,9 @@ export async function typesCommand(args: readonly string[], io: Io): Promise<num
     return command === undefined ? EXIT.usage : EXIT.ok
   }
   if (!Object.hasOwn(COMMANDS, command)) {
+    const near = closest(command, Object.keys(COMMANDS))
     throw new UsageError(
-      `Unknown command \`types ${command}\`. Run \`okforest types --help\` for usage.`,
+      `Unknown command \`types ${command}\`.${didYouMean(near && `types ${near}`)} Run \`okforest types --help\` for usage.`,
     )
   }
   return await COMMANDS[command as keyof typeof COMMANDS](rest, io)

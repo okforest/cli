@@ -9,7 +9,7 @@ export default defineConfig({
     testTimeout: 30_000,
     coverage: {
       // cli.ts is the process bootstrap (argv, stdout, exit code): side effects
-      // only, exercised through main() in tests and by hand.
+      // only. cli.test.ts imports it; main() has the rest.
       include: ["src/**"],
       exclude: ["src/cli.ts"],
       reporter: ["text", "html", "lcov"],

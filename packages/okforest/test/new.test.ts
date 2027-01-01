@@ -115,6 +115,54 @@ describe("okforest new", () => {
     expect(await read("metrics/index.md")).toBe("# Metrics\n* [arr](arr.md)\n")
   })
 
+  it("warns when the folder may not be a tree's root", async () => {
+    const { code, stderr } = await run(["new", "Note", "a.md"], { cwd: work })
+    expect(code).toBe(0)
+    expect(stderr).toBe(
+      `okforest: warning: ${work} may not be a tree's root: it has no index.md or .okforest folder. ` +
+        "If the tree is elsewhere, delete `a.md` and run this again with `--root <path>`.\n",
+    )
+  })
+
+  it("doesn't take an okf/ it just made for the tree that was meant", async () => {
+    const { stderr } = await run(["new", "Note", "okf/a.md"], { cwd: work })
+    expect(stderr).toContain("If the tree is elsewhere, delete `okf` and run this again")
+  })
+
+  it("suggests the tree in okf/ from the root of a repository init made", async () => {
+    await run(["init", "."], { cwd: work })
+    const { stderr } = await run(["new", "Note", "a.md"], { cwd: work })
+    expect(stderr).toContain(
+      "If you meant the tree in `okf`, delete `a.md` and run this again with `--root okf`.",
+    )
+  })
+
+  it("suggests the tree in okf/, and says what to undo from the current directory", async () => {
+    await write("my repo/okf/index.md", "# Acme\n")
+    const root = ["--root", "my repo"]
+    const first = await run(["new", "Note", "notes/2027/a.md", ...root], { cwd: work })
+    const inside = join("my repo", "okf")
+    expect(first.stderr).toContain(
+      `If you meant the tree in \`${inside}\`, delete \`${join("my repo", "notes")}\` ` +
+        `and run this again with \`--root "${inside}"\`.`,
+    )
+    // The folder is there now, with an index that lists the next page.
+    const second = await run(["new", "Note", "notes/b.md", ...root], { cwd: work })
+    expect(second.stderr).toContain(
+      `delete \`${join("my repo", "notes/b.md")}\`, take its entry out of ` +
+        `\`${join("my repo", "notes/index.md")}\`, and run this again`,
+    )
+  })
+
+  it("doesn't warn in a tree's root, with an index.md or only a .okforest folder", async () => {
+    await write("okf/index.md", "# Acme\n")
+    await write("bare/.okforest/settings.yaml", "name: Acme\n")
+    for (const root of ["okf", "bare"]) {
+      const { stderr } = await run(["new", "Note", "a.md", "--root", root], { cwd: work })
+      expect(stderr).toBe("")
+    }
+  })
+
   it("lists a page at the root in the root index, and shows that index's findings too", async () => {
     await write("index.md", "# Acme")
     const { stdout } = await run(["new", "Note", "faq.md", "--title", "FAQ [draft]"], { cwd: work })

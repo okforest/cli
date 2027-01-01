@@ -1,4 +1,3 @@
-import { parseArgs } from "node:util"
 import {
   defaultRules,
   okfRules,
@@ -7,7 +6,8 @@ import {
   ruleDocs,
   ruleUrl,
 } from "@okforest/validate"
-import { formatOption } from "../args.js"
+import { formatOption, parseOptions } from "../args.js"
+import { closest, didYouMean } from "../closest.js"
 import { EXIT, type Io, paint, UsageError } from "../io.js"
 
 const HELP = `Usage: okforest rule [rule] [--format text|json]
@@ -29,12 +29,7 @@ const COLOR = { error: "red", warning: "yellow", info: "cyan" } as const
 const WIDTH = 80
 
 export async function ruleCommand(args: readonly string[], io: Io): Promise<number> {
-  const { values, positionals } = parseArgs({
-    args: [...args],
-    options: { format: { type: "string" }, help: { type: "boolean", short: "h" } },
-    allowPositionals: true,
-    strict: true,
-  })
+  const { values, positionals } = parseOptions(args, { format: { type: "string" } })
   if (values.help) {
     io.stdout(HELP)
     return EXIT.ok
@@ -50,9 +45,9 @@ export async function ruleCommand(args: readonly string[], io: Io): Promise<numb
   }
   const rule = defaultRules.find((found) => found.id === id)
   if (!rule) {
-    const near = closest(id)
+    const near = closestRule(id)
     throw new UsageError(
-      `Unknown rule \`${id}\`.${near ? ` Did you mean \`${near}\`?` : ""} Run \`okforest rule\` to list them.`,
+      `Unknown rule \`${id}\`.${didYouMean(near)} Run \`okforest rule\` to list them.`,
     )
   }
   io.stdout(format === "json" ? json(describe(rule)) : explain(rule, io))
@@ -169,31 +164,8 @@ const block = (text: string) =>
 
 /** The rule ID nearest to a mistyped one, if any is close: the same name
  * in the other set (`okf/slug` → `okforest/slug`), or one or two edits away. */
-function closest(id: string): string | undefined {
-  const name = id.split("/").pop() ?? id
-  const sameName = defaultRules.find((rule) => rule.id.split("/").pop() === name)
-  if (sameName) return sameName.id
-  let best: { id: string; distance: number } | undefined
-  for (const rule of defaultRules) {
-    const distance = edits(id, rule.id)
-    if (distance <= 2 && (!best || distance < best.distance)) best = { id: rule.id, distance }
-  }
-  return best?.id
-}
-
-/** Levenshtein distance. */
-function edits(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, i) => i)
-  for (let i = 1; i <= a.length; i++) {
-    const current = [i]
-    for (let j = 1; j <= b.length; j++) {
-      current[j] = Math.min(
-        (previous[j] as number) + 1,
-        (current[j - 1] as number) + 1,
-        (previous[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1),
-      )
-    }
-    previous = current
-  }
-  return previous[b.length] as number
+function closestRule(id: string): string | undefined {
+  const ids = defaultRules.map((rule) => rule.id)
+  const name = id.split("/").pop()
+  return ids.find((known) => known.split("/").pop() === name) ?? closest(id, ids)
 }

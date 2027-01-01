@@ -29,7 +29,8 @@ run `okforest` directly, `npm install --global okforest`, or in a repository
 **`okforest validate [path] [--format text|json]`** checks a tree against the
 OKF specification, by the version its root `index.md` declares, and OKForest
 conventions. It exits 1 when there are
-errors; warnings and info never fail, so a conformant bundle with, say,
+errors, and 2 when it couldn't check the tree, such as a path that doesn't
+exist; warnings and info never fail, so a conformant bundle with, say,
 broken links still passes (the spec says never to reject a bundle for those).
 `--format json` writes a versioned document for CI and tools. Each finding
 names its rule, and every rule has a page explaining it at
@@ -69,13 +70,18 @@ the same as data.
 creates a concept of a type at a path in the tree, from the type's
 [template](#type-templates) when it has one (otherwise with just its `type`,
 `title`, and `description`), lists it in its folder's `index.md` when there is
-one, and shows what's left to fill in on it.
+one, and shows what's left to fill in on it. Run it from the tree's root
+folder, or name that with `--root` (`okf`, in a repository `okforest init`
+made); it warns when the folder doesn't look like a tree's root.
 
 **`okforest types init [path] [--type <type>]... [--dry-run]`** drafts a
 [type schema](#type-schemas) for each type in use that has none, from what its
 concepts hold: each field beyond OKF's, typed by its values, with a format,
 allowed values, or `required` where every concept agrees, so they all match
 it. It never overwrites a file; `--dry-run` prints the drafts instead.
+
+Every command exits 0 when it succeeds, and 2 when it couldn't run, with the
+reason on stderr; only `validate` exits 1.
 
 ### Diagram checks
 

@@ -5,13 +5,17 @@ The OKForest CLI: validate, inventory, and scaffold
 trees, 0.2 and 0.3.
 
 ```sh
-npx okforest validate .                 # exit 1 on errors; warnings never fail
+npx okforest validate .                 # check a tree; exit codes below
 npx okforest validate . --format json   # for CI and tools
 npx okforest inventory .                # types, tags, keys, near-duplicates
 npx okforest init sales-knowledge                # a repository with an empty tree in okf/
 npx okforest rule okf/type              # why a rule exists, and how to fix it
 npx okforest types init .               # draft a JSON Schema for each type
 ```
+
+It exits 0 when all is well (warnings never fail), 1 when `validate` finds
+errors, and 2 when the command couldn't run, such as a mistyped option or a
+path that doesn't exist, with the reason on stderr.
 
 `npx` runs it without installing anything. It needs Node.js 22 or later. To
 run `okforest` directly, install it globally; in a repository, add it as a

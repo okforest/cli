@@ -1,3 +1,4 @@
+import { closest, didYouMean } from "./closest.js"
 import { initCommand } from "./commands/init.js"
 import { inventoryCommand } from "./commands/inventory.js"
 import { newCommand } from "./commands/new.js"
@@ -13,19 +14,20 @@ Usage
   okforest inventory [path] [--format text|json]
   okforest init [path] [--name <name>]
   okforest new <type> <file> [--title <title>] [--description <text>]
+               [--root <path>]
   okforest rule [rule] [--format text|json]
   okforest types init [path] [--type <type>]... [--dry-run]
 
 Commands
   validate    Check a tree against OKF, by the version it declares, and
               OKForest conventions.
-              Exits 1 when there are errors; warnings and info never fail.
   inventory   List every type, tag, and frontmatter key in use, with counts
               and likely near-duplicates.
   init        Create an empty tree. For a company tree, start from
               https://github.com/okforest/template-company-knowledge.
   new         Create a concept of a type, from the type's template
-              (.okforest/types/<type>.template.md) when it has one.
+              (.okforest/types/<type>.template.md) when it has one. Run it from
+              the tree's root folder, or name that with --root.
   rule        Explain a rule: why it exists, an example, and the fix.
               Without a rule, list every rule.
   types       Work with the tree's type schemas (.okforest/types/):
@@ -34,6 +36,12 @@ Commands
 Options
   -h, --help      Show help (also: okforest <command> --help)
   -v, --version   Show the version
+
+Exit codes
+  0   Success. For validate: no errors (warnings and info never fail).
+  1   validate found errors.
+  2   The command couldn't run: a mistyped command or option, say, or a path
+      that doesn't exist. The reason is on stderr.
 
 Diagram syntax checks need the optional packages \`@d2lang/d2\` and \`mermaid\`
 installed alongside okforest, e.g.:
@@ -64,7 +72,10 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
       return EXIT.ok
     }
     if (!Object.hasOwn(COMMANDS, command)) {
-      throw new UsageError(`Unknown command \`${command}\`. Run \`okforest --help\` for usage.`)
+      const near = closest(command, Object.keys(COMMANDS))
+      throw new UsageError(
+        `Unknown command \`${command}\`.${didYouMean(near)} Run \`okforest --help\` for usage.`,
+      )
     }
     return await COMMANDS[command as keyof typeof COMMANDS](rest, io)
   } catch (error) {
