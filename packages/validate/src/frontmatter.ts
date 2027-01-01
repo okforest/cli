@@ -1,6 +1,15 @@
 import { type OutputUnit, type SchemaDraft, Validator } from "@cfworker/json-schema"
 import { isRecord, type KeyPath, OKF_FIELDS, type TypeSchema } from "@okforest/okf"
+import { type LinearRegExp, linearRegExp, UnsupportedPatternError } from "./linear.js"
 import { describeType, show } from "./util.js"
+
+/** Maximum total NFA states across all distinct patterns in one schema,
+ * capping both runtime and memory on schemas with many large patterns. */
+export const MAX_SCHEMA_STATES = 25_000
+
+/** Maximum total NFA expansion steps across all distinct patterns in one
+ * schema, capping total edges on schemas with many edge-heavy patterns. */
+export const MAX_SCHEMA_WORK = 4 * MAX_SCHEMA_STATES
 
 /**
  * A concept's frontmatter checked against its type's JSON Schema
@@ -52,8 +61,9 @@ export interface UsableSchemas {
  * The tree's usable type schemas by type, and any problems in the others, as
  * `okforest/type-schema` decides them: valid JSON objects with a `title`,
  * `type` absent or `"object"`, the first file by path for each `title` (even
- * when that first file has an unresolvable `$ref`), and every `$ref` resolving
- * within the schema.
+ * when that first file has an unresolvable `$ref` or an unusable pattern),
+ * every `$ref` resolving within the schema, and every `pattern` and
+ * `patternProperties` key compilable by {@link linearRegExp}.
  */
 export function usableSchemas(types: readonly TypeSchema[]): UsableSchemas {
   const usable = new Map<string, UsableSchema>()
@@ -119,6 +129,53 @@ export function usableSchemas(types: readonly TypeSchema[]): UsableSchemas {
       )
       continue
     }
+    let badPattern: { path: KeyPath; message: string } | undefined
+    const seenPatterns = new Set<string>()
+    let totalStates = 0
+    let totalWork = 0
+    for (const { pattern, getPath } of patternsIn(data)) {
+      if (typeof pattern !== "string") {
+        badPattern = {
+          path: getPath(),
+          message: `\`pattern\` must be a string (got ${describeType(pattern)}).`,
+        }
+        break
+      }
+      if (seenPatterns.has(pattern)) continue
+      try {
+        const compiled = linearRegExp(pattern)
+        totalStates += compiled.states
+        totalWork += compiled.work
+        if (totalStates > MAX_SCHEMA_STATES) {
+          badPattern = {
+            path: getPath(),
+            message: `This schema's patterns together expand to more than ${MAX_SCHEMA_STATES.toLocaleString("en-US")} states.`,
+          }
+          break
+        }
+        if (totalWork > MAX_SCHEMA_WORK) {
+          badPattern = {
+            path: getPath(),
+            message: `This schema's patterns together expand to more than ${MAX_SCHEMA_WORK.toLocaleString("en-US")} steps.`,
+          }
+          break
+        }
+        seenPatterns.add(pattern)
+      } catch (cause) {
+        badPattern = {
+          path: getPath(),
+          message:
+            cause instanceof UnsupportedPatternError
+              ? `Pattern ${show(pattern)} can't be checked in linear time: ${cause.message}.`
+              : `Pattern ${show(pattern)} isn't a valid regular expression: ${(cause as Error).message.split("\n")[0]}`,
+        }
+        break
+      }
+    }
+    if (badPattern) {
+      problem(badPattern.path, badPattern.message)
+      continue
+    }
     usable.set(schema.name, { path: schema.path, data })
   }
   return { usable, problems }
@@ -133,6 +190,128 @@ function refsIn(value: unknown, path: KeyPath = []): { ref: string; path: KeyPat
       ? [{ ref: item, path: [...path, key] }]
       : refsIn(item, [...path, key]),
   )
+}
+
+/** Keywords whose value is a mapping of names to subschemas. */
+const SCHEMA_MAPS = new Set([
+  "properties",
+  "$defs",
+  "definitions",
+  "dependentSchemas",
+  "dependencies",
+])
+
+/** Keywords whose value is a single subschema (or, for `items`, an array of them). */
+const SUBSCHEMAS = new Set([
+  "additionalProperties",
+  "unevaluatedProperties",
+  "propertyNames",
+  "items",
+  "additionalItems",
+  "unevaluatedItems",
+  "contains",
+  "not",
+  "if",
+  "then",
+  "else",
+  "contentSchema",
+])
+
+/** Keywords whose value is an array of subschemas. */
+const SCHEMA_ARRAYS = new Set(["allOf", "anyOf", "oneOf", "prefixItems"])
+
+/** Every `pattern` and `patternProperties` key in schema positions (including
+ * targets of local `$ref`s), skipping data keywords (`const`, `enum`,
+ * `default`, `examples`) and not confusing a property named `pattern` with
+ * the keyword. Walks iteratively so deep schemas never overflow the stack, and
+ * reconstructs JSON key paths lazily via a single O(N) parent index only when
+ * a problem is reported. */
+function patternsIn(root: Record<string, unknown>): { pattern: unknown; getPath: () => KeyPath }[] {
+  const found: { pattern: unknown; getPath: () => KeyPath }[] = []
+  const visited = new Set<unknown>()
+  const refs: string[] = []
+  let parents: Map<object, { parent: object; key: string | number }> | undefined
+
+  const pathFor = (target: object, suffix: KeyPath): KeyPath => {
+    if (!parents) parents = indexParents(root)
+    const parts: (string | number)[] = []
+    for (let link = parents.get(target); link; link = parents.get(link.parent)) {
+      parts.push(link.key)
+    }
+    parts.reverse()
+    return [...parts, ...suffix]
+  }
+
+  const visit = (start: unknown): void => {
+    const queue: unknown[] = [start]
+    for (let qi = 0; qi < queue.length; qi++) {
+      const node = queue[qi]
+      if (!isRecord(node) || visited.has(node)) continue
+      visited.add(node)
+      if (Object.hasOwn(node, "pattern") && node.pattern !== undefined) {
+        found.push({ pattern: node.pattern, getPath: () => pathFor(node, ["pattern"]) })
+      }
+      if (isRecord(node.patternProperties)) {
+        for (const [pattern, sub] of Object.entries(node.patternProperties)) {
+          found.push({
+            pattern,
+            getPath: () => pathFor(node, ["patternProperties", pattern]),
+          })
+          queue.push(sub)
+        }
+      }
+      for (const [key, item] of Object.entries(node)) {
+        if (key === "$ref" && typeof item === "string") {
+          refs.push(item)
+        } else if (SCHEMA_MAPS.has(key) && isRecord(item)) {
+          for (const sub of Object.values(item)) queue.push(sub)
+        } else if (SCHEMA_ARRAYS.has(key) && Array.isArray(item)) {
+          for (const sub of item) queue.push(sub)
+        } else if (SUBSCHEMAS.has(key)) {
+          if (key === "items" && Array.isArray(item)) {
+            for (const sub of item) queue.push(sub)
+          } else {
+            queue.push(item)
+          }
+        }
+      }
+    }
+  }
+  visit(root)
+  for (let i = 0; i < refs.length; i++) {
+    const target = follow(root, refs[i] as string)
+    if (target !== NOWHERE && isRecord(target) && !visited.has(target)) {
+      visit(target)
+    }
+  }
+  return found
+}
+
+/** Parent-link index for every object reachable in `root`, built once on demand
+ * so path reconstruction for any deferred `$ref` target is linear overall. */
+function indexParents(root: object): Map<object, { parent: object; key: string | number }> {
+  const parents = new Map<object, { parent: object; key: string | number }>()
+  const stack: object[] = [root]
+  while (stack.length > 0) {
+    const node = stack.pop() as object
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) {
+        const child = node[i]
+        if (typeof child === "object" && child !== null && child !== root && !parents.has(child)) {
+          parents.set(child, { parent: node, key: i })
+          stack.push(child)
+        }
+      }
+    } else {
+      for (const [key, child] of Object.entries(node)) {
+        if (typeof child === "object" && child !== null && child !== root && !parents.has(child)) {
+          parents.set(child, { parent: node, key })
+          stack.push(child)
+        }
+      }
+    }
+  }
+  return parents
 }
 
 /** The JSON Schema drafts a schema's `$schema` can name; 2020-12 otherwise.
@@ -157,13 +336,72 @@ const FORMATS: Readonly<Record<string, string>> = {
 /** Each schema's validator, made once. */
 const validators = new WeakMap<Record<string, unknown>, Validator>()
 
-/** A validator for a type schema, by the draft its `$schema` names. */
+/** A validator for a type schema, by the draft its `$schema` names, running
+ * `pattern` and `patternProperties` in linear time (never falling back to
+ * native `RegExp`). */
 export function schemaValidator(schema: Record<string, unknown>): Validator {
   const made = validators.get(schema)
   if (made) return made
   const declared = typeof schema.$schema === "string" ? schema.$schema : ""
   const draft = DRAFTS.find(([pattern]) => pattern.test(declared))?.[1] ?? "2020-12"
-  const validator = new Validator(schema, draft, false)
+  const compiled = new Map<string, LinearRegExp>()
+  let totalStates = 0
+  let totalWork = 0
+  // Memoize `(pattern, input)` results for the duration of a single `validate()`
+  // call so repeating the same pattern (via `allOf` or `$ref`) runs it once,
+  // while never retaining checked strings across calls.
+  let memo = new Map<LinearRegExp, Map<string, boolean>>()
+  const validator = new Validator(schema, {
+    draft,
+    shortCircuit: false,
+    regExp(pattern) {
+      if (typeof pattern !== "string") {
+        throw new TypeError(`pattern must be a string (got ${describeType(pattern)})`)
+      }
+      let matcher = compiled.get(pattern)
+      if (!matcher) {
+        matcher = linearRegExp(pattern)
+        if (totalStates + matcher.states > MAX_SCHEMA_STATES) {
+          throw new UnsupportedPatternError(
+            `the schema's patterns together expand to more than ${MAX_SCHEMA_STATES.toLocaleString("en-US")} states`,
+          )
+        }
+        if (totalWork + matcher.work > MAX_SCHEMA_WORK) {
+          throw new UnsupportedPatternError(
+            `the schema's patterns together expand to more than ${MAX_SCHEMA_WORK.toLocaleString("en-US")} steps`,
+          )
+        }
+        totalStates += matcher.states
+        totalWork += matcher.work
+        compiled.set(pattern, matcher)
+      }
+      const run = matcher
+      return {
+        test(input: string): boolean {
+          let byInput = memo.get(run)
+          if (!byInput) {
+            byInput = new Map()
+            memo.set(run, byInput)
+          }
+          let hit = byInput.get(input)
+          if (hit === undefined) {
+            hit = run.test(input)
+            byInput.set(input, hit)
+          }
+          return hit
+        },
+      }
+    },
+  })
+  const validate = validator.validate.bind(validator)
+  validator.validate = (instance) => {
+    memo = new Map()
+    try {
+      return validate(instance)
+    } finally {
+      memo = new Map()
+    }
+  }
   validators.set(schema, validator)
   return validator
 }
@@ -174,10 +412,10 @@ export function schemaValidator(schema: Record<string, unknown>): Validator {
  * reports them. OKF's own fields are left to the `okf/*` rules unless the
  * schema names them, so `additionalProperties: false` still lets a concept
  * carry its `title` or `verified`. The schema is taken as usable: the rule
- * reports a schema that isn't (no `title`, a `$ref` leading nowhere) against
- * its file. One that fails on a value (a `pattern` that isn't a regular
- * expression, compiled when a string meets it) is one finding, for the
- * frontmatter as a whole.
+ * reports a schema that isn't (no `title`, a `$ref` leading nowhere, an
+ * invalid or unsupported `pattern`) against its file. When called directly
+ * with a schema whose pattern is invalid or can't run in linear time, it
+ * returns one finding, for the frontmatter as a whole.
  */
 export function checkFrontmatter(
   schema: Record<string, unknown>,

@@ -177,9 +177,155 @@ describe("checkFrontmatter", () => {
     expect(imports("frontmatter.ts")).toEqual([
       "@cfworker/json-schema",
       "@okforest/okf",
+      "./linear.js",
       "./util.js",
     ])
+    expect(imports("linear.ts")).toEqual([])
     expect(imports("util.ts")).toEqual(["@okforest/okf"])
+  })
+
+  it("finishes ReDoS patterns, patternProperties, and format: url attacks quickly", () => {
+    const evilPattern = {
+      title: "T",
+      properties: { x: { type: "string", pattern: "^(a+)+$" } },
+    }
+    const evilAlt = {
+      title: "T",
+      properties: { x: { type: "string", pattern: "^(a|a)*$" } },
+    }
+    const evilProp = {
+      title: "T",
+      patternProperties: { "^(a+)+$": { type: "number" } },
+    }
+    const urlSchema = {
+      title: "T",
+      properties: { site: { type: "string", format: "url" } },
+    }
+    const slugSchema = {
+      title: "T",
+      properties: { slug: { type: "string", pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" } },
+    }
+
+    const start = performance.now()
+    expect(checkFrontmatter(evilPattern, { x: `${"a".repeat(35)}!` }, "T")).toEqual([
+      {
+        path: ["x"],
+        message: `\`x\` must match the pattern \`^(a+)+$\` (got \`${"a".repeat(35)}!\`).`,
+      },
+    ])
+    expect(checkFrontmatter(evilAlt, { x: `${"a".repeat(35)}!` }, "T")).toEqual([
+      {
+        path: ["x"],
+        message: `\`x\` must match the pattern \`^(a|a)*$\` (got \`${"a".repeat(35)}!\`).`,
+      },
+    ])
+    expect(checkFrontmatter(evilProp, { [`${"a".repeat(35)}!`]: "not-a-number" }, "T")).toEqual([])
+    expect(checkFrontmatter(evilProp, { aaa: "not-a-number" }, "T")).toEqual([
+      { path: ["aaa"], message: "`aaa` must be a number (got a string)." },
+    ])
+    for (const badUrl of [
+      `http://${"a".repeat(250)}!`,
+      `http://${":".repeat(20_000)}!`,
+      `http://${"u@a.aa/".repeat(5_000)} `,
+      `http://${"u@a.aa/".repeat(5_000)}\u3000`,
+    ]) {
+      expect(checkFrontmatter(urlSchema, { site: badUrl }, "T")).toHaveLength(1)
+    }
+    expect(checkFrontmatter(urlSchema, { site: "https://acme.example/docs" }, "T")).toEqual([])
+    expect(checkFrontmatter(slugSchema, { slug: "hello-world-2" }, "T")).toEqual([])
+    expect(checkFrontmatter(slugSchema, { slug: "Hello!" }, "T")).toHaveLength(1)
+    expect(performance.now() - start).toBeLessThan(1_000)
+  })
+
+  it("reports an unsupported pattern or schema state-budget overrun when called directly", () => {
+    const withBackref = {
+      title: "T",
+      properties: { x: { type: "string", pattern: "^(a)\\1$" } },
+    }
+    expect(
+      checkFrontmatter(withBackref, { x: "aa" }, "T", ".okforest/types/t.schema.json"),
+    ).toEqual([
+      {
+        path: [],
+        message:
+          ".okforest/types/t.schema.json can't check this concept: backreferences aren't supported",
+      },
+    ])
+
+    const nonStringPattern = {
+      title: "T",
+      properties: { x: { type: "string", pattern: 5 } },
+    }
+    expect(
+      checkFrontmatter(nonStringPattern, { x: "5" }, "T", ".okforest/types/t.schema.json"),
+    ).toEqual([
+      {
+        path: [],
+        message:
+          ".okforest/types/t.schema.json can't check this concept: pattern must be a string (got a number)",
+      },
+    ])
+
+    // Many distinct large patterns in one schema hit the total state budget instead of blowing up memory.
+    const manyPatterns = {
+      title: "T",
+      properties: {
+        x: {
+          type: "string",
+          anyOf: Array.from({ length: 20 }, (_, i) => ({ pattern: `a{0,2400}b${i}` })),
+        },
+      },
+    }
+    const start = performance.now()
+    expect(
+      checkFrontmatter(manyPatterns, { x: "a".repeat(200) }, "T", ".okforest/types/t.schema.json"),
+    ).toEqual([
+      {
+        path: [],
+        message:
+          ".okforest/types/t.schema.json can't check this concept: the schema's patterns together expand to more than 25,000 states",
+      },
+    ])
+    expect(performance.now() - start).toBeLessThan(500)
+
+    // Many edge-heavy patterns (low state count, high edge/work count) hit the per-schema work budget.
+    const manyEdgeHeavy = {
+      title: "T",
+      properties: {
+        x: {
+          type: "string",
+          anyOf: Array.from({ length: 60 }, (_, i) => ({
+            pattern: `(?:${"|".repeat(95)}a){200}!${i}`,
+          })),
+        },
+      },
+    }
+    const edgeStart = performance.now()
+    expect(
+      checkFrontmatter(manyEdgeHeavy, { x: "a".repeat(50) }, "T", ".okforest/types/t.schema.json"),
+    ).toEqual([
+      {
+        path: [],
+        message:
+          ".okforest/types/t.schema.json can't check this concept: the schema's patterns together expand to more than 100,000 steps",
+      },
+    ])
+    expect(performance.now() - edgeStart).toBeLessThan(2_000)
+
+    // Repeating one expensive pattern 200 times via allOf runs it once per input value.
+    const repeatedPattern = {
+      title: "T",
+      properties: {
+        x: {
+          type: "string",
+          allOf: Array.from({ length: 200 }, () => ({ pattern: "(?:a?){2400}!" })),
+        },
+      },
+    }
+    const repeatStart = performance.now()
+    const repeatFindings = checkFrontmatter(repeatedPattern, { x: "a".repeat(1_000) }, "T")
+    expect(repeatFindings).toHaveLength(200)
+    expect(performance.now() - repeatStart).toBeLessThan(2_000)
   })
 })
 
@@ -376,6 +522,242 @@ describe("usableSchemas", () => {
         line: 2,
         column: 3,
         message: "Not valid JSON: bad token.",
+      },
+    ])
+  })
+
+  it("reports invalid or unsupported patterns on the schema file, skipping data keywords", () => {
+    const invalid = schema(".okforest/types/a-invalid.schema.json", {
+      title: "A",
+      properties: { code: { type: "string", pattern: "[" } },
+    })
+    const backref = schema(".okforest/types/b-backref.schema.json", {
+      title: "B",
+      patternProperties: { "^(a)\\1$": { type: "string" } },
+    })
+    const tooDeep = schema(".okforest/types/c-deep.schema.json", {
+      title: "C",
+      $defs: { tag: { pattern: `${"(".repeat(101)}a${")".repeat(101)}` } },
+    })
+    const viaRef = schema(".okforest/types/d-ref.schema.json", {
+      title: "D",
+      custom: { bad: { pattern: "a{5001}" } },
+      properties: { x: { $ref: "#/custom/bad" } },
+    })
+    const inlineFlags = schema(".okforest/types/e-flags.schema.json", {
+      title: "E",
+      properties: { tag: { pattern: "(?i:ok)" } },
+    })
+    const viaAnchor = schema(".okforest/types/f-anchor.schema.json", {
+      title: "F",
+      properties: { x: { $ref: "#code" } },
+      $defs: { code: { $anchor: "code", pattern: "[" } },
+    })
+    const viaCustomAnchor = schema(".okforest/types/g-custom-anchor.schema.json", {
+      title: "G",
+      properties: { x: { $ref: "#custom_code" } },
+      custom: { code: { $anchor: "custom_code", pattern: "[" } },
+    })
+    const viaChainedRef = schema(".okforest/types/h-chained.schema.json", {
+      title: "H",
+      properties: { x: { $ref: "#/custom/a/$ref/zz" } },
+      custom: { a: { $ref: "#/custom/b" }, b: { zz: { pattern: "[" } } },
+    })
+    const nonString = schema(".okforest/types/i-nonstring.schema.json", {
+      title: "I",
+      properties: { x: { pattern: 5 } },
+    })
+    const overBudget = schema(".okforest/types/j-budget.schema.json", {
+      title: "J",
+      properties: {
+        x: {
+          anyOf: Array.from({ length: 10 }, (_, i) => ({ pattern: `a{0,2400}b${i}` })),
+        },
+      },
+    })
+    const edgeBomb = schema(".okforest/types/k-edges.schema.json", {
+      title: "K",
+      properties: { x: { pattern: `^(?:${"|".repeat(5_000)}a){1600}$` } },
+    })
+    const workOverBudget = schema(".okforest/types/l-work-budget.schema.json", {
+      title: "L",
+      properties: {
+        x: {
+          anyOf: Array.from({ length: 60 }, (_, i) => ({
+            pattern: `(?:${"|".repeat(95)}a){200}!${i}`,
+          })),
+        },
+      },
+    })
+    const itemsTuple = schema(".okforest/types/m-items-tuple.schema.json", {
+      title: "M",
+      properties: {
+        pair: { items: [{ type: "string" }, { pattern: "[" }] },
+      },
+    })
+    // A property named `pattern`, and data keywords holding `pattern` keys,
+    // are not JSON Schema `pattern` keywords.
+    const safeData = schema(".okforest/types/z-safe.schema.json", {
+      title: "Z",
+      properties: {
+        pattern: {
+          type: "string",
+          const: "[",
+          enum: ["[", "(?i:ok)"],
+          default: "^(a)\\1$",
+          examples: [{ pattern: "[" }],
+        },
+        slug: { type: "string", pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+      },
+    })
+
+    const { usable, problems } = usableSchemas([
+      invalid,
+      backref,
+      tooDeep,
+      viaRef,
+      inlineFlags,
+      viaAnchor,
+      viaCustomAnchor,
+      viaChainedRef,
+      nonString,
+      overBudget,
+      edgeBomb,
+      workOverBudget,
+      itemsTuple,
+      safeData,
+    ])
+    expect([...usable.keys()]).toEqual(["Z"])
+    expect(problems).toEqual([
+      {
+        file: invalid.path,
+        path: ["properties", "code", "pattern"],
+        line: 6,
+        column: 7,
+        message: expect.stringMatching(/^Pattern `\[` isn't a valid regular expression: /),
+      },
+      {
+        file: backref.path,
+        path: ["patternProperties", "^(a)\\1$"],
+        line: 4,
+        column: 5,
+        message:
+          "Pattern `^(a)\\1$` can't be checked in linear time: backreferences aren't supported.",
+      },
+      {
+        file: tooDeep.path,
+        path: ["$defs", "tag", "pattern"],
+        line: 5,
+        column: 7,
+        message: expect.stringMatching(
+          /can't be checked in linear time: more than 100 nested groups aren't supported\.$/,
+        ),
+      },
+      {
+        file: viaRef.path,
+        path: ["custom", "bad", "pattern"],
+        line: 5,
+        column: 7,
+        message:
+          "Pattern `a{5001}` can't be checked in linear time: it expands to more than 5,000 states.",
+      },
+      {
+        file: inlineFlags.path,
+        path: ["properties", "tag", "pattern"],
+        line: 5,
+        column: 7,
+        message: expect.stringMatching(
+          /^Pattern `\(\?i:ok\)` (can't be checked in linear time: inline flags|isn't a valid regular expression:)/,
+        ),
+      },
+      {
+        file: viaAnchor.path,
+        path: ["$defs", "code", "pattern"],
+        line: 11,
+        column: 7,
+        message: expect.stringMatching(/^Pattern `\[` isn't a valid regular expression: /),
+      },
+      {
+        file: viaCustomAnchor.path,
+        path: ["custom", "code", "pattern"],
+        line: 11,
+        column: 7,
+        message: expect.stringMatching(/^Pattern `\[` isn't a valid regular expression: /),
+      },
+      {
+        file: viaChainedRef.path,
+        path: ["custom", "b", "zz", "pattern"],
+        line: 14,
+        column: 9,
+        message: expect.stringMatching(/^Pattern `\[` isn't a valid regular expression: /),
+      },
+      {
+        file: nonString.path,
+        path: ["properties", "x", "pattern"],
+        line: 5,
+        column: 7,
+        message: "`pattern` must be a string (got a number).",
+      },
+      {
+        file: overBudget.path,
+        path: ["properties", "x", "anyOf", 5, "pattern"],
+        line: 22,
+        column: 11,
+        message: "This schema's patterns together expand to more than 25,000 states.",
+      },
+      {
+        file: edgeBomb.path,
+        path: ["properties", "x", "pattern"],
+        line: 5,
+        column: 7,
+        message: expect.stringMatching(
+          /can't be checked in linear time: it expands to too many steps\.$/,
+        ),
+      },
+      {
+        file: workOverBudget.path,
+        path: ["properties", "x", "anyOf", 5, "pattern"],
+        line: 22,
+        column: 11,
+        message: "This schema's patterns together expand to more than 100,000 steps.",
+      },
+      {
+        file: itemsTuple.path,
+        path: ["properties", "pair", "items", 1, "pattern"],
+        line: 10,
+        column: 11,
+        message: expect.stringMatching(/^Pattern `\[` isn't a valid regular expression: /),
+      },
+    ])
+  })
+
+  it("locates thousands of deferred $ref targets in linear time", () => {
+    const custom: Record<string, object> = {}
+    const properties: Record<string, object> = {}
+    for (let i = 0; i < 4_000; i++) {
+      custom[`p${i}`] = { pattern: i === 3_999 ? "[" : "^a+$" }
+      properties[`p${i}`] = { $ref: `#/custom/p${i}` }
+    }
+    const data = { title: "ManyRefs", custom, properties }
+    const start = performance.now()
+    const { usable, problems } = usableSchemas([
+      {
+        path: ".okforest/types/many.schema.json",
+        text: "",
+        data,
+        name: "ManyRefs",
+        locate: () => undefined,
+      },
+    ])
+    expect(performance.now() - start).toBeLessThan(500)
+    expect(usable.size).toBe(0)
+    expect(problems).toEqual([
+      {
+        file: ".okforest/types/many.schema.json",
+        path: ["custom", "p3999", "pattern"],
+        line: 1,
+        column: 1,
+        message: expect.stringMatching(/^Pattern `\[` isn't a valid regular expression: /),
       },
     ])
   })

@@ -187,7 +187,7 @@ catalogs:
       specifier: 2.6.12
       version: 2.6.12
     '@cfworker/json-schema':
-      specifier: ^4.6.0
+      specifier: 4.6.0
       version: 4.6.0
     '@changesets/cli':
       specifier: ^3.2.0
@@ -234,6 +234,9 @@ catalogs:
     yaml:
       specifier: ^2.9.1
       version: 2.9.1
+
+patchedDependencies:
+  '@cfworker/json-schema@4.6.0': a3e0d1899f167e3cc14bb6760c6b439e706c4c1fe5c52fb58a3f036b2f5cf152
 
 importers:
 
@@ -319,13 +322,13 @@ importers:
 
   packages/validate:
     dependencies:
-      '@cfworker/json-schema':
-        specifier: 'catalog:'
-        version: 4.6.0
       '@okforest/okf':
         specifier: workspace:*
         version: link:../okf
     devDependencies:
+      '@cfworker/json-schema':
+        specifier: 'catalog:'
+        version: 4.6.0(patch_hash=a3e0d1899f167e3cc14bb6760c6b439e706c4c1fe5c52fb58a3f036b2f5cf152)
       '@d2lang/d2':
         specifier: 'catalog:'
         version: 0.5.1
@@ -2071,7 +2074,7 @@ snapshots:
   '@biomejs/cli-win32-x64@2.6.12':
     optional: true
 
-  '@cfworker/json-schema@4.6.0': {}
+  '@cfworker/json-schema@4.6.0(patch_hash=a3e0d1899f167e3cc14bb6760c6b439e706c4c1fe5c52fb58a3f036b2f5cf152)': {}
 
   '@changesets/apply-release-plan@8.2.0':
     dependencies:
