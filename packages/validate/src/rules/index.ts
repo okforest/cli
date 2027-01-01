@@ -27,6 +27,7 @@ import {
   title,
   verified,
 } from "./fields.js"
+import { humanActor } from "./human-actor.js"
 import { brokenLink, footnoteSource } from "./links.js"
 import {
   claudeMd,
@@ -89,6 +90,7 @@ export const okforestRules: readonly Rule[] = [
   slug,
   placeholder,
   wikilink,
+  humanActor,
   claudeMd,
   d2Syntax,
   mermaidSyntax,

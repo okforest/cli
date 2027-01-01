@@ -571,6 +571,61 @@ describe("okf/legacy-v01", () => {
   })
 })
 
+describe("okforest/human-actor", () => {
+  const verifiedBy = (by: string) =>
+    only("okforest/human-actor", {
+      "a.md": concept(`verified: { by: ${by}, at: 2026-01-01T00:00:00Z }`),
+    })
+
+  it.each([
+    "human:nist-ai-rmf-working-group",
+    "human:finance-team@acme.example",
+    "human:team-finance",
+    "human:aerospace-safety-panel",
+    "human:audit_committee",
+    "human:legal.department",
+    "human:it-dept",
+    "human:growth-squads",
+    "human:FinanceTeam",
+    "human:team",
+  ])("takes %s for a group", async (by) => {
+    const id = by.slice("human:".length)
+    expect(await verifiedBy(by)).toEqual([
+      `a.md:5:13 warning okforest/human-actor \`${by}\` looks like a group, but \`human:\` is for one person. Name the person, or use \`team:${id}\`. A \`team:\` check counts as machine-confirmed.`,
+    ])
+  })
+
+  it.each([
+    "human:jane@acme.example",
+    "human:jane@finance-team.example",
+    "human:team-lead",
+    "human:team-finance-manager",
+    "human:group-product-manager",
+    "human:secops-detection-lead",
+    "human:amanda-crew",
+    "human:review-board",
+    "human:steam",
+    "human:@",
+    "team:finance-team",
+    "process:finance-team",
+  ])("leaves %s alone", async (by) => {
+    expect(await verifiedBy(`"${by}"`)).toEqual([])
+  })
+
+  it("checks who generated a concept and its sources' authors, and leaves what isn't an actor to okf/actor", async () => {
+    expect(
+      await only("okforest/human-actor", {
+        "a.md": concept(
+          'generated: { by: human:data-team }\nsources:\n  - { resource: https://acme.example, author: human:risk-group }\n  - { resource: https://acme.example, author: "human: risk group" }',
+        ),
+      }),
+    ).toEqual([
+      "a.md:5:14 warning okforest/human-actor `human:data-team` looks like a group, but `human:` is for one person. Name the person, or use `team:data-team`.",
+      "a.md:7:39 warning okforest/human-actor `human:risk-group` looks like a group, but `human:` is for one person. Name the person, or use `team:risk-group`.",
+    ])
+  })
+})
+
 describe("okforest/placeholder", () => {
   it("reports positions inside multi-line text and template links", async () => {
     expect(

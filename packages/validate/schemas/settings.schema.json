@@ -688,6 +688,23 @@
             }
           ]
         },
+        "okforest/human-actor": {
+          "description": "A `human:` actor names one person, not a group such as `human:finance-team`, which is `team:` (OKF §7).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/severity"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "severity": {
+                  "$ref": "#/$defs/severity"
+                }
+              }
+            }
+          ]
+        },
         "okforest/claude-md": {
           "description": "Instructions for AI agents are in `AGENTS.md`, which agents of every provider read (Claude Code too, since 2.1.277), not `CLAUDE.md`, which only Claude Code reads.",
           "anyOf": [
