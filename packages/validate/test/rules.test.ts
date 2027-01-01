@@ -373,6 +373,15 @@ describe("okf/actor", () => {
     ])
   })
 
+  it("reports each field in order, a single verification too, and skips blank ones", async () => {
+    const found = await only("okf/actor", {
+      "a.md": concept(
+        'sources:\n  - { resource: https://acme.example, author: Third }\n  - { resource: https://acme.example, author: " " }\nverified: { by: Second }\ngenerated: { by: First }',
+      ),
+    })
+    expect(found.map((line) => line.split("`")[1])).toEqual(["Third", "Second", "First"])
+  })
+
   it("accepts the three actor forms and ignores non-strings", async () => {
     expect(
       await only("okf/actor", {
@@ -568,6 +577,91 @@ describe("okf/legacy-v01", () => {
     expect(
       await only("okf/legacy-v01", { "a.md": concept("", "- item\n\n  # Citations") }),
     ).toEqual([])
+  })
+})
+
+describe("okforest/human-actor", () => {
+  const verifiedBy = (by: string) =>
+    only("okforest/human-actor", {
+      "a.md": concept(`verified: { by: ${by}, at: 2026-01-01T00:00:00Z }`),
+    })
+
+  it.each([
+    "human:nist-ai-rmf-working-group",
+    "human:finance-team@acme.example",
+    "human:aerospace-safety-panel",
+    "human:audit_committee",
+    "human:legal.department",
+    "human:it-dept",
+    "human:growth-squads",
+    "human:FinanceTeam",
+    "human:ITTeam",
+    "human:tier2Team",
+    "human:cafe\u0301Team",
+    "human:S\u030cTeam",
+    "human:@finance-team",
+    "human:@acme/finance-team",
+    "human:finance-team+alerts@acme.example",
+    "human:team",
+  ])("takes %s for a group", async (by) => {
+    const id = by.slice("human:".length)
+    expect(await verifiedBy(by)).toEqual([
+      `a.md:5:13 warning okforest/human-actor \`${by}\` looks like a group, but \`human:\` is for one person. Name the person, or use \`team:${id}\`. A \`team:\` check counts as machine-confirmed.`,
+    ])
+  })
+
+  it.each([
+    "human:jane@acme.example",
+    "human:jane@finance-team.example",
+    "human:team-lead",
+    "human:TeamLead",
+    "human:ITTeamLead",
+    "human:team-leader",
+    "human:team-member",
+    "human:team-head",
+    "human:@team-lead",
+    "human:jane+team@acme.example",
+    "human:S\u030cpanel",
+    "human:\u0130team",
+    "human:",
+    "Human:finance-team",
+    "human:team-finance-manager",
+    "human:group-product-manager",
+    "human:secops-detection-lead",
+    "human:amanda-crew",
+    "human:review-board",
+    "human:steam",
+    "human:@",
+    "team:finance-team",
+    "process:finance-team",
+  ])("leaves %s alone", async (by) => {
+    expect(await verifiedBy(`"${by}"`)).toEqual([])
+  })
+
+  it.each([
+    ["human:team-finance", "team:finance"],
+    ["human:Team_Finance", "team:Finance"],
+    ["human:team", "team:team"],
+    ["human:team--", "team:team--"],
+    ["human:team-finance@acme.example", "team:team-finance@acme.example"],
+  ])(
+    "suggests the group's name without a second team, and an address as it is: %s",
+    async (by, suggested) => {
+      expect(await verifiedBy(by)).toEqual([expect.stringContaining(`or use \`${suggested}\`.`)])
+    },
+  )
+
+  it("checks who generated a concept and its sources' authors, and leaves what isn't an actor to okf/actor", async () => {
+    expect(
+      await only("okforest/human-actor", {
+        "a.md": concept(
+          'generated: { by: human:data-team }\nsources:\n  - { resource: https://acme.example, author: human:risk-group }\n  - { resource: https://acme.example, author: "human: risk group" }',
+        ),
+      }),
+    ).toEqual([
+      "a.md:5:14 warning okforest/human-actor `human:data-team` looks like a group, but `human:` is for one person. Name the person, or use `team:data-team`.",
+      "a.md:7:39 warning okforest/human-actor `human:risk-group` looks like a group, but `human:` is for one person. Name the person, or use `team:risk-group`.",
+    ])
   })
 })
 

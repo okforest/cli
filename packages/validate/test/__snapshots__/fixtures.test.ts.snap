@@ -213,6 +213,14 @@ exports[`rule fixtures > okforest/diagram-unchecked 1`] = `
 ]
 `;
 
+exports[`rule fixtures > okforest/human-actor 1`] = `
+[
+  "groups.md:5:14 warning okforest/human-actor \`human:team-finance\` looks like a group, but \`human:\` is for one person. Name the person, or use \`team:finance\`.",
+  "groups.md:7:7 warning okforest/human-actor \`human:finance-team@acme.example\` looks like a group, but \`human:\` is for one person. Name the person, or use \`team:finance-team@acme.example\`. A \`team:\` check counts as machine-confirmed.",
+  "groups.md:10:44 warning okforest/human-actor \`human:risk-working-group\` looks like a group, but \`human:\` is for one person. Name the person, or use \`team:risk-working-group\`.",
+]
+`;
+
 exports[`rule fixtures > okforest/mermaid-syntax 1`] = `
 [
   "diagram.md:14:8 error okforest/mermaid-syntax Mermaid syntax error: Expected a node id, got the end of the text.",

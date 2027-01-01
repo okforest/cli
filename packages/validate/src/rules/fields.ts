@@ -14,7 +14,7 @@ import { headingText } from "./conformance.js"
 
 /** A rule's {@link Rule.checkFile} that runs `fn` for each concept with
  * readable frontmatter. */
-const eachConcept =
+export const eachConcept =
   (
     fn: (concept: Concept, fm: Record<string, unknown>, context: CheckContext) => void,
   ): NonNullable<Rule["checkFile"]> =>
@@ -23,7 +23,7 @@ const eachConcept =
     fn(file, file.frontmatter, context)
   }
 
-const reporter =
+export const reporter =
   (report: (r: Report) => void, concept: Concept) => (path: KeyPath, message: string) =>
     report({ file: concept.path, ...at(concept, path), message })
 
@@ -297,6 +297,29 @@ function keyName(path: KeyPath): string {
 
 const ACTOR = /^(?:[a-z][a-z0-9+.-]*:\S+|[^\s:/]+\/\S+)$/
 
+export const isActor = (value: string): boolean => ACTOR.test(value)
+
+/** What a concept gives as its actors (OKF §7), where it's text: who
+ * generated it, who verified it, and its sources' authors. */
+export function actorsOf(fm: Record<string, unknown>): { value: string; path: KeyPath }[] {
+  const actors: { value: unknown; path: KeyPath }[] = []
+  if (isRecord(fm.generated)) actors.push({ value: fm.generated.by, path: ["generated", "by"] })
+  if (fm.verified !== undefined) {
+    for (const { entry, path } of verifiedEntries(fm.verified)) {
+      if (isRecord(entry)) actors.push({ value: entry.by, path: [...path, "by"] })
+    }
+  }
+  if (Array.isArray(fm.sources)) {
+    fm.sources.forEach((entry, i) => {
+      if (isRecord(entry)) actors.push({ value: entry.author, path: ["sources", i, "author"] })
+    })
+  }
+  return actors.filter(
+    (actor): actor is { value: string; path: KeyPath } =>
+      typeof actor.value === "string" && actor.value.trim() !== "",
+  )
+}
+
 /** OKF §7: `<producer>/<version>`, or `<scheme>:<id>`. OKF defines
  * `human:`, `team:`, and `process:`, and consumers accept any other scheme
  * as non-human. */
@@ -307,24 +330,13 @@ export const actor: Rule = {
     "`generated.by`, `verified[].by`, and `sources[].author` follow the actor convention: `<producer>/<version>`, or `<scheme>:<id>` such as `human:<id>`, `team:<id>`, or `process:<id>` (OKF §7).",
   checkFile: eachConcept((concept, fm, { report }) => {
     const problem = reporter(report, concept)
-    const check = (value: unknown, path: KeyPath) => {
-      if (typeof value !== "string" || value.trim() === "" || ACTOR.test(value)) return
+    for (const { value, path } of actorsOf(fm)) {
+      if (isActor(value)) continue
       problem(
         path,
         `${show(value)} is not an actor: use \`human:<id>\` for a person, \`team:<id>\` for a ` +
           "group, `process:<id>` for an automated process, or `<producer>/<version>` for an agent or tool.",
       )
-    }
-    if (isRecord(fm.generated)) check(fm.generated.by, ["generated", "by"])
-    if (fm.verified !== undefined) {
-      for (const { entry, path } of verifiedEntries(fm.verified)) {
-        if (isRecord(entry)) check(entry.by, [...path, "by"])
-      }
-    }
-    if (Array.isArray(fm.sources)) {
-      fm.sources.forEach((entry, i) => {
-        if (isRecord(entry)) check(entry.author, ["sources", i, "author"])
-      })
     }
   }),
 }
