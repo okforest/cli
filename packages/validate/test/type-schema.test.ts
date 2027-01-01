@@ -160,14 +160,40 @@ describe("okforest/type-schema", () => {
     ])
   })
 
-  it("says when a schema can't check a concept, on the concept", async () => {
-    const schema = { title: "Note", properties: { code: { type: "string", pattern: "[" } } }
-    const [finding] = await check(schema, "code: x")
-    expect(finding).toMatch(
+  it("reports an invalid or unsupported pattern on the schema file", async () => {
+    const invalid = { title: "Note", properties: { code: { type: "string", pattern: "[" } } }
+    const [invalidFinding] = await check(invalid, "code: x")
+    expect(invalidFinding).toMatch(
       new RegExp(
-        `^note.md:2:1 error ${RULE} ${SCHEMA.replaceAll(".", "\\.")} can't check this concept: `,
+        `^${SCHEMA.replaceAll(".", "\\.")}:6:7 error ${RULE} Pattern \`\\[\` isn't a valid regular expression: `,
       ),
     )
+
+    const unsupported = {
+      title: "Note",
+      properties: { code: { type: "string", pattern: "^(a)\\1$" } },
+    }
+    expect(await check(unsupported, "code: aa")).toEqual([
+      `${SCHEMA}:6:7 error ${RULE} Pattern \`^(a)\\1$\` can't be checked in linear time: backreferences aren't supported.`,
+    ])
+  })
+
+  it("checks backtracking patterns and format: url quickly", async () => {
+    const schema = {
+      title: "Note",
+      properties: {
+        x: { type: "string", pattern: "^(a+)+$" },
+        y: { type: "string", pattern: "^(a|a)*$" },
+        site: { type: "string", format: "url" },
+      },
+    }
+    const start = performance.now()
+    const findings = await check(
+      schema,
+      `x: "${"a".repeat(35)}!"\ny: "${"a".repeat(35)}!"\nsite: "http://${"a".repeat(250)}!"`,
+    )
+    expect(findings).toHaveLength(3)
+    expect(performance.now() - start).toBeLessThan(1_000)
   })
 
   it("asks for a title that is text", async () => {

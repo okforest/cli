@@ -50,7 +50,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@cfworker/json-schema": "catalog:",
     "@okforest/okf": "workspace:*"
   },
   "peerDependencies": {
@@ -66,6 +65,7 @@
     }
   },
   "devDependencies": {
+    "@cfworker/json-schema": "catalog:",
     "@d2lang/d2": "catalog:",
     "@types/mdast": "catalog:",
     "@types/node": "catalog:",
