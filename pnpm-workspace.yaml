@@ -7,7 +7,7 @@ packages:
 catalog:
   # Exact, not caret, per https://biomejs.dev/internals/versioning/.
   "@biomejs/biome": 2.6.12
-  "@cfworker/json-schema": ^4.2.0
+  "@cfworker/json-schema": ^4.6.0
   "@changesets/cli": ^3.2.0
   # Optional peers of @okforest/validate (diagram syntax checks); dev-only here.
   "@d2lang/d2": ^0.5.1
@@ -23,7 +23,7 @@ catalog:
   mermaid: ^13.0.0
   micromark-extension-gfm-footnote: ^2.1.0
   tsdown: ^0.23.13
-  turbo: ^2.11.17
+  turbo: ^2.11.19
   typescript: ^7.1.2
   vitest: ^5.1.2
   yaml: ^2.9.1
