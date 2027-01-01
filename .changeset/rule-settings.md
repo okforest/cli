@@ -23,3 +23,5 @@ rules:
 In `@okforest/validate`, `validate` and `treeChecker` read the setting from the tree. A caller's own `severity` comes before it.
 
 `globMatcher`, new in `@okforest/okf`, replaces `globToRegExp`, which is deprecated: some globs made a regular expression that took exponential time. `ignore` uses it too, so a settings file can't hang validation. A YAML value that contains itself no longer crashes it either.
+
+`okf/broken-link` now reads a path in the front matter as it reads a link: `resource: my%20file.md` finds `my file.md`.

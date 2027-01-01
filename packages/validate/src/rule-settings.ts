@@ -131,10 +131,15 @@ export function readRuleSettings(
 }
 
 /** The candidate nearest to a mistyped word, if any is close: at most two
- * edits away, or one when the word is short. */
+ * edits away, or one when either is short. */
 function nearest(word: string, candidates: readonly string[]): string | undefined {
-  for (const edits of word.length > 5 ? [0, 1, 2] : [0, 1]) {
-    const near = candidates.find((candidate) => editDistance(word, candidate, edits) <= edits)
+  const typed = word.toLowerCase()
+  for (const edits of [0, 1, 2]) {
+    const near = candidates.find(
+      (candidate) =>
+        (edits < 2 || Math.min(typed.length, candidate.length) > 5) &&
+        editDistance(typed, candidate, edits) <= edits,
+    )
     if (near !== undefined) return near
   }
   return undefined

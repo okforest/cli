@@ -33,6 +33,18 @@ export function isExternal(target: string): boolean {
   return /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("//")
 }
 
+/** The path in a link, or in a frontmatter field that holds one: trimmed,
+ * without its `?query` or `#heading`, and percent-decoded. */
+export function linkPath(target: string): string {
+  const path = target.trim().replace(/[?#].*$/s, "")
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    // Keep malformed percent-encoding as written.
+    return path
+  }
+}
+
 /** One step of a glob: a character as it is, or what a wildcard may cover. */
 type GlobStep = { char: string } | "one" | "segment" | "anything" | "folders"
 

@@ -212,8 +212,8 @@ rules:
 
 An `allow` glob matches the link, not the file it leads to. `../../apps/**` is
 for pages two folders down, and `**/apps/**` for any page. One that starts
-with `/` matches links that do, from the tree's root. A link's `#heading`
-doesn't count, and `apps/**` doesn't cover `apps/../secret.md`.
+with `/` matches links that do, from the tree's root. A link's `?query` or
+`#heading` doesn't count, and `apps/**` doesn't cover `apps/../secret.md`.
 
 What OKF requires (the `okf/` rules that are errors) is always an error, and
 `okforest/settings` and `okforest/settings-keys`, which find mistakes in this

@@ -1,6 +1,6 @@
 import { readMarkdownFile } from "./document.js"
 import type { RawLink } from "./markdown.js"
-import { basename, dirname, globMatcher, isExternal, normalize } from "./paths.js"
+import { basename, dirname, globMatcher, isExternal, linkPath, normalize } from "./paths.js"
 import {
   currentVerifications,
   deriveStatus,
@@ -377,13 +377,8 @@ function resolveLink(
   }
   const target = raw.target.trim()
   if (isExternal(target)) return { ...base, kind: "external" }
-  let path = target.replace(/[?#].*$/, "")
+  const path = linkPath(target)
   if (path === "") return { ...base, kind: "anchor" }
-  try {
-    path = decodeURIComponent(path)
-  } catch {
-    // Keep malformed percent-encoding as written.
-  }
   const form = path.startsWith("/") ? "absolute" : "relative"
   const resolved = form === "absolute" ? normalize(path) : normalize(dirname(from), path)
   if (resolved === undefined) {

@@ -1,4 +1,4 @@
-import { type Concept, globMatcher, isRecord, type KeyPath } from "@okforest/okf"
+import { type Concept, globMatcher, isRecord, type KeyPath, linkPath } from "@okforest/okf"
 import type { CheckContext, Rule, RuleOptions } from "../types.js"
 import { at, isOkf03, show } from "../util.js"
 
@@ -76,7 +76,7 @@ function resolveField(
   value: string,
   paths: ReadonlySet<string>,
 ): "ok" | "missing" | "outside" {
-  const target = value.replace(/[?#].*$/, "")
+  const target = linkPath(value)
   const base = target.startsWith("/") ? [] : concept.path.split("/").slice(0, -1)
   const parts = [...base]
   for (const segment of target.split("/")) {
@@ -92,24 +92,21 @@ function resolveField(
   return resolved === "" || paths.has(resolved) ? "ok" : "missing"
 }
 
-/** A link as `allow` compares it: without its `?query` or `#heading`, decoded
- * as it is to find the file, and with each `folder/..` taken out, so `apps/**`
- * never covers `apps/../secret.md`. */
+/** A link as `allow` compares it: its path, with each `folder/..` taken out, so
+ * `apps/**` never covers `apps/../secret.md`. */
 function plainLink(link: string): string {
-  let path = link.trim().replace(/[?#].*$/s, "")
-  try {
-    path = decodeURIComponent(path)
-  } catch {
-    // Not percent-encoded after all: as written.
-  }
+  const path = linkPath(link)
   const out: string[] = []
   const segments = path.split("/")
   segments.forEach((segment, i) => {
-    const last = i === segments.length - 1
-    if (segment === ".." && out.length > 0 && out.at(-1) !== "..") out.pop()
+    const inFolder = out.length > 0 && out.at(-1) !== ".."
+    if (segment === ".." && inFolder) out.pop()
     else if (segment === "..") out.push(segment)
     else if (segment !== "" && segment !== ".") out.push(segment)
-    if (last && (segment === "" || segment === "." || segment === "..")) out.push("")
+    // What ends at a folder keeps its `/`, which `folder/` matches. `../..` is as written.
+    const last = i === segments.length - 1
+    const back = segment === ".." && inFolder && out.length > 0 && out.at(-1) !== ".."
+    if (last && (segment === "" || segment === "." || back)) out.push("")
   })
   return `${path.startsWith("/") ? "/" : ""}${out.join("/")}`
 }

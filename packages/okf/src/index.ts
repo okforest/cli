@@ -9,7 +9,7 @@ export {
   type NearDuplicates,
 } from "./inventory.js"
 export { visit } from "./markdown.js"
-export { globMatcher, globToRegExp } from "./paths.js"
+export { globMatcher, globToRegExp, linkPath } from "./paths.js"
 export { type PageStart, startPage } from "./template.js"
 export {
   declaredOkfVersion,

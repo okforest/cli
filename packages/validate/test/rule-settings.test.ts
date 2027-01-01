@@ -64,6 +64,7 @@ describe("a tree's rules", () => {
     ["okforest/broken-link", "okf/broken-link"],
     ["slug", "okforest/slug"],
     ["okf/tilte", "okf/title"],
+    ["OKFOREST/SLUG", "okforest/slug"],
   ])("suggests the nearest rule: %s", async (written, near) => {
     expect(await found(`  ${written}: off\n`)).toEqual([
       `.okforest/settings.yaml:2:3 warning okforest/settings-keys Unknown rule \`${written}\`: did you mean \`${near}\`? Unknown rules are ignored.`,
@@ -221,6 +222,41 @@ describe("okf/broken-link's allow", () => {
   it("matches a link's path however it's encoded, without its query", async () => {
     const body = "[a](../My%20Docs/x.ts?plain=1#L3) [b](<../My Docs/y.ts>) [c](../100%/z.ts)"
     expect(await found(allow('"../My Docs/*.ts", "../100%/"'), body)).toEqual([])
+  })
+
+  it("matches a link to a folder above, as it's written", async () => {
+    const body = "[a](../..) [b](../../apps/..) [c](../../apps/x/..)"
+    expect(await found(allow('"../.."'), body)).toEqual([expect.stringContaining("apps/x/..")])
+    expect(await found(allow('"../../apps/**"'), body)).toHaveLength(2)
+  })
+
+  it.each([
+    ["a line break after a query", '"../apps/ok?x=1\\n../../secret.md"', "../apps/ok", true],
+    ["spaces around it", '" ../apps/main.ts"', "../apps/main.ts", true],
+    ["an encoded slash", '"../apps%2F..%2Fsecret.md"', "../secret.md", false],
+  ])(
+    "reads a path in the front matter as it does a link: %s",
+    async (_, resource, path, allowed) => {
+      const broken = async (extra: string, body: string) =>
+        (
+          await validateFiles({
+            [SETTINGS_PATH]: `rules:\n${allow('"../apps/**"')}`,
+            "index.md": INDEX,
+            "a.md": concept(extra, body),
+          })
+        ).findings.filter((f) => f.ruleId === "okf/broken-link").length
+      expect(await broken(`resource: ${resource}`, "")).toBe(allowed ? 0 : 1)
+      expect(await broken("", `[a](${path})`)).toBe(allowed ? 0 : 1)
+    },
+  )
+
+  it("finds a file by its encoded path in the front matter", async () => {
+    const result = await validateFiles({
+      "index.md": INDEX,
+      "my file.txt": "",
+      "a.md": concept("resource: my%20file.txt"),
+    })
+    expect(result.findings.filter((f) => f.ruleId === "okf/broken-link")).toEqual([])
   })
 
   it("keeps the globs that are well formed", async () => {
