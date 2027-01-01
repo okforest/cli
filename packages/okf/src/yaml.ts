@@ -1,4 +1,13 @@
-import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument } from "yaml"
+import {
+  type Document,
+  isAlias,
+  isMap,
+  isScalar,
+  isSeq,
+  LineCounter,
+  parseDocument,
+  visit,
+} from "yaml"
 import type { Diagnostic, KeyPath, Position } from "./types.js"
 
 export interface ParsedYaml {
@@ -12,7 +21,9 @@ export interface ParsedYaml {
  * Parse YAML 1.2 (core schema), so unquoted timestamps such as
  * `2026-06-30T14:00:00Z` stay strings and can be checked as written, and
  * `yes`/`no` are not booleans. Duplicate keys are errors: consumers disagree
- * on which value wins, so the data is ambiguous.
+ * on which value wins, so the data is ambiguous. Never throws: aliases that
+ * can't be read (to an anchor that isn't set, or so many that they'd fill the
+ * memory) are an error like any other.
  *
  * `firstLine` is the file line where `source` begins, so positions are
  * reported relative to the whole file.
@@ -61,7 +72,43 @@ export function parseYaml(source: string, firstLine: number): ParsedYaml {
     const { line, column } = at(first.pos[0])
     return { value: undefined, error: { message: first.message, line, column }, locate }
   }
-  return { value: doc.toJS({ maxAliasCount: 100 }), locate }
+  try {
+    return { value: doc.toJS({ maxAliasCount: 100 }), locate }
+  } catch (cause) {
+    return { value: undefined, error: aliasError(doc, cause, at), locate }
+  }
+}
+
+/** Why a document that parses has no value: its aliases. An unset one is
+ * often text that starts with `*`, as in `title: *Important*`. */
+function aliasError(
+  doc: Document.Parsed,
+  cause: unknown,
+  at: (offset: number) => Position,
+): Diagnostic {
+  const reason = cause instanceof Error ? cause.message : String(cause)
+  if (reason.startsWith("Excessive alias count")) {
+    const start = at(doc.contents?.range?.[0] ?? 0)
+    return { message: "Too many aliases (`*name`): write their values out.", ...start }
+  }
+  const anchors = new Set<string>()
+  let unset: { source: string; offset: number } | undefined
+  visit(doc, {
+    Node(_key, node) {
+      if (isAlias(node)) {
+        if (anchors.has(node.source)) return undefined
+        unset = { source: node.source, offset: node.range?.[0] ?? 0 }
+        return visit.BREAK
+      }
+      if (node.anchor) anchors.add(node.anchor)
+      return undefined
+    },
+  })
+  if (!unset) return { message: reason, ...at(0) }
+  return {
+    message: `\`*${unset.source}\` is an alias for \`&${unset.source}\`, which isn't set before it. If it's text, put it in quotes.`,
+    ...at(unset.offset),
+  }
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

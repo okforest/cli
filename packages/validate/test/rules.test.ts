@@ -1,4 +1,5 @@
 import { parseTree } from "@okforest/okf"
+import { validate } from "../src/index.js"
 import { concept, lines, NOW, only, validateFiles } from "./helpers.js"
 
 // Branches the per-rule fixtures don't reach. Each test names the rule it covers.
@@ -720,6 +721,32 @@ describe("okforest/placeholder", () => {
       "a.md:8:35 warning okforest/placeholder Link to a placeholder or example path `%7B%7Bimg%7D%7D`.",
       "a.md:12:1 warning okforest/placeholder Unrendered placeholder `<placeholder/>`.",
     ])
+  })
+
+  it("reads a tag's spaces, attributes, and closing slash", async () => {
+    const tags = ["<name>", "<name >", "<name/>", "<name  />", "<your name>", "<your  name />"]
+    const body = [...tags, '<name a="b">', "<br  />", "</name>"].join("\n\n")
+    const findings = await only("okforest/placeholder", { "a.md": concept("", body) })
+    expect(findings.map((f) => /placeholder `(.*)`/.exec(f)?.[1])).toEqual(tags)
+  })
+
+  it("finds a placeholder inside one that never closes", async () => {
+    const body = `\${a $5 \${b} [TODO: see [TODO: c]`
+    const findings = await only("okforest/placeholder", { "a.md": concept("", body) })
+    expect(findings.map((f) => /placeholder `(.*)`/.exec(f)?.[1])).toEqual([`\${b}`, "[TODO: c]"])
+  })
+
+  // Each took seconds: a tag's spaces could be split three
+  // ways, and every opening read to the end of the line.
+  it.each([
+    ["a tag's spaces", `<div${" ".repeat(3000)}=>`],
+    ["unclosed braces", "${".repeat(100_000)],
+    ["unclosed [TODO", "[TODO ".repeat(40_000)],
+  ])("takes no time over %s", async (_, body) => {
+    const tree = parseTree([{ path: "a.md", text: concept("", body) }])
+    const start = performance.now()
+    await validate(tree)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 
   it("checks index.md and log.md too", async () => {

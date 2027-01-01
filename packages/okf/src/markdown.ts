@@ -90,10 +90,14 @@ export function parseMarkdown(source: string): ParsedMarkdown {
   return { ast, links, footnotes, codeBlocks }
 }
 
-/** Depth-first, document-order walk over an mdast tree. */
+/** Depth-first, document-order walk over an mdast tree, however deep: a line
+ * of thousands of `>` nests as many quotes, which would overflow the stack. */
 export function visit(node: Nodes, fn: (node: Nodes) => void): void {
-  fn(node)
-  if ("children" in node) {
-    for (const child of node.children) visit(child, fn)
+  const pending: Nodes[] = [node]
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    fn(next)
+    if ("children" in next) {
+      for (let i = next.children.length - 1; i >= 0; i--) pending.push(next.children[i] as Nodes)
+    }
   }
 }

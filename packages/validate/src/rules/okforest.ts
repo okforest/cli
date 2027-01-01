@@ -87,11 +87,17 @@ function notSlug(name: string, what: string): string {
   )
 }
 
+// Each stops where another of its kind opens, so a line of openings that never
+// close is read once, not once for each of them.
 const TEXT_PLACEHOLDERS: { pattern: RegExp; what: string }[] = [
   { pattern: /\{\{[^{}\n]*\}\}/g, what: "template placeholder" },
   { pattern: /\{%[^%\n]*%\}/g, what: "template tag" },
-  { pattern: /\$\{[^}\n]*\}/g, what: "template placeholder" },
-  { pattern: /\[(?:INSERT|TODO|TBD|PLACEHOLDER|YOUR)\b[^\]\n]*\]/g, what: "placeholder" },
+  { pattern: /\$\{(?:[^}$\n]|\$(?!\{))*\}/g, what: "template placeholder" },
+  {
+    pattern:
+      /\[(?:INSERT|TODO|TBD|PLACEHOLDER|YOUR)\b(?:[^\][\n]|\[(?!(?:INSERT|TODO|TBD|PLACEHOLDER|YOUR)\b))*\]/g,
+    what: "placeholder",
+  },
 ]
 
 // HTML elements a concept may legitimately use inline; any other `<word>`
@@ -107,7 +113,8 @@ const HTML_ELEMENTS = new Set(
     "track u ul var video wbr svg math center font tt strike big"
   ).split(" "),
 )
-const TAG = /^<([a-zA-Z][\w-]*)(?:\s+[^<>="']+)?\s*\/?>$/
+// One way to read each character: overlapping whitespace took seconds to fail.
+const TAG = /^<([a-zA-Z][\w-]*)(?:\s[^<>="']*)?\/?>$/
 
 /** Unrendered template placeholders and example paths in concept bodies,
  * which web crawlers follow as real links. Code is never checked. */

@@ -46,6 +46,57 @@ describe("okforest/type-schema", () => {
     }
   })
 
+  it("reports $refs that come back to themselves, or name what every object has", async () => {
+    for (const [a, b] of [
+      ["#/$defs/a/$ref", "#"],
+      ["#/$defs/b/$ref/x", "#/$defs/a/$ref/x"],
+      ["#/toString", "#"],
+      ["#/constructor", "#"],
+      ["#/__proto__", "#"],
+    ]) {
+      const schema = { title: "Note", $defs: { a: { $ref: a }, b: { $ref: b } } }
+      expect(await check(schema), a).toEqual([
+        `${SCHEMA}:5:7 error okforest/type-schema \`$ref\` \`${a}\` leads nowhere in this schema.`,
+      ])
+    }
+  })
+
+  it("explains a failure reached through the same $ref more than once", async () => {
+    const schema = {
+      title: "Note",
+      $defs: {
+        part: { properties: { kind: { enum: ["a", "b"] }, part: { $ref: "#/$defs/part" } } },
+      },
+      properties: { part: { $ref: "#/$defs/part" } },
+    }
+    const extra = "part:\n  part:\n    part:\n      kind: c"
+    expect(await check(schema, extra)).toEqual([
+      "note.md:8:7 error okforest/type-schema `part.part.part.kind` must be one of `a`, `b` (got `c`).",
+    ])
+  })
+
+  it("follows each $ref once, however many lead through it", async () => {
+    const $defs: Record<string, object> = { d24: { $ref: "#" } }
+    for (let i = 0; i < 24; i++) {
+      $defs[`d${i}`] = { $ref: `#/$defs/d${i + 1}/$ref/$defs/d${i + 1}/$ref` }
+    }
+    expect(await check({ title: "Note", $defs })).toEqual([])
+  })
+
+  it("reports a schema nested too deeply to check", async () => {
+    const deep = `{"title": "Note", "x": ${"[".repeat(20_000)}${"]".repeat(20_000)}}`
+    expect(await check(deep)).toEqual([
+      `${SCHEMA}:1:1 error okforest/type-schema This schema is nested too deeply to check.`,
+    ])
+  })
+
+  it("reads a $ref in front matter as a key like any other", async () => {
+    const schema = { title: "Note", properties: { $ref: { type: "number" } } }
+    expect(await check(schema, 'x: 1\n$ref: "#/$ref"')).toEqual([
+      "note.md:6:1 error okforest/type-schema `$ref` must be a number (got a string).",
+    ])
+  })
+
   it("explains each kind of failure in the concept's words", async () => {
     const schema = {
       $schema: "http://json-schema.org/draft-07/schema#",
