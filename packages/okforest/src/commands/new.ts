@@ -84,8 +84,8 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
 
   // Each folder it created gets an index.md listing what's in it, and the
   // outermost is listed in its parent's index.md, when that has one.
-  const stem = name.slice(0, -".md".length)
-  const label = oneLine(values.title ?? "") || oneLine(stem) || stem
+  const label =
+    oneLine(values.title ?? "") || oneLine(name.slice(0, -".md".length)) || oneLine(name)
   let entry = indexEntry(label, name, oneLine(values.description ?? ""))
   const written: string[] = []
   for (const folder of created.toReversed()) {
