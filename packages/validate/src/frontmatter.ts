@@ -126,10 +126,12 @@ function refsIn(value: unknown, path: KeyPath = []): { ref: string; path: KeyPat
   )
 }
 
-/** The JSON Schema drafts a schema's `$schema` can name; 2020-12 otherwise. */
+/** The JSON Schema drafts a schema's `$schema` can name; 2020-12 otherwise.
+ * Draft 6 is checked as 7, which only adds to it: the validator ignores
+ * keywords its draft doesn't have, and 2020-12 dropped some of draft 6's. */
 const DRAFTS: readonly [RegExp, SchemaDraft][] = [
   [/draft-04/, "4"],
-  [/draft-07/, "7"],
+  [/draft-0[67]/, "7"],
   [/2019-09/, "2019-09"],
   [/2020-12/, "2020-12"],
 ]
@@ -230,7 +232,7 @@ function pointTo(schema: Record<string, unknown>, pointer: string): unknown {
   let value: unknown = schema
   for (const raw of pointer.replace(/^#\/?/, "").split("/")) {
     if (raw === "") continue
-    const key = decodeURIComponent(raw).replaceAll("~1", "/").replaceAll("~0", "~")
+    const key = unescapeSegment(raw)
     if (Array.isArray(value) && /^\d+$/.test(key) && Number(key) < value.length)
       value = value[Number(key)]
     else if (isRecord(value) && key in value) value = value[key]
@@ -263,16 +265,18 @@ function leaves(units: readonly OutputUnit[]): OutputUnit[] {
   const choices = units
     .filter((u) => ["anyOf", "oneOf", "not"].includes(u.keyword))
     .map((u) => `${u.keywordLocation}/`)
+  // By the keys themselves: a location escapes them, and an error doesn't.
+  const at = (...path: KeyPath) => path.join("\0")
   const unknown = new Set(
     units
       .filter((u) => u.keyword === "additionalProperties")
-      .map((u) => `${u.instanceLocation}/${propertyOf(u.error)}`),
+      .map((u) => at(...keyPath(u.instanceLocation), propertyOf(u.error))),
   )
   return units.filter(
     (u) =>
       !SUMMARIES.includes(u.keyword) &&
       !choices.some((prefix) => u.keywordLocation.startsWith(prefix)) &&
-      !(u.keyword === "false" && unknown.has(u.instanceLocation)),
+      !(u.keyword === "false" && unknown.has(at(...keyPath(u.instanceLocation)))),
   )
 }
 
@@ -326,13 +330,32 @@ function propertyOf(error: string): string {
   return /property "(.+?)"/i.exec(error)?.[1] ?? ""
 }
 
+/** A JSON Pointer's segment as the key it names. A lone surrogate, which YAML
+ * can write (`"\uD800"`), arrives as three bytes that aren't valid UTF-8, and a
+ * `$ref` can hold any `%`: neither may throw, which would stop the whole
+ * validation. */
+function unescapeSegment(segment: string): string {
+  const text = segment.replace(/%ED%([AB][0-9A-F])%([89AB][0-9A-F])/gi, (_, high, low) =>
+    String.fromCharCode(
+      0xd000 | ((Number.parseInt(high, 16) & 0x3f) << 6) | (Number.parseInt(low, 16) & 0x3f),
+    ),
+  )
+  let decoded = text
+  try {
+    decoded = decodeURIComponent(text)
+  } catch {
+    // Not percent-encoded: the key as it's written.
+  }
+  return decoded.replaceAll("~1", "/").replaceAll("~0", "~")
+}
+
 /** A JSON Pointer (`#/regions/1`) as a frontmatter key path. */
 function keyPath(pointer: string): KeyPath {
   return pointer
     .replace(/^#\/?/, "")
     .split("/")
     .filter((segment) => segment !== "")
-    .map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~"))
+    .map(unescapeSegment)
     .map((segment) => (/^\d+$/.test(segment) ? Number(segment) : segment))
 }
 

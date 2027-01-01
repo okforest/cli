@@ -111,6 +111,61 @@ describe("checkFrontmatter", () => {
     ])
   })
 
+  it("names fields as they're written, whatever characters they have", () => {
+    const schema = {
+      title: "Customer",
+      properties: {
+        région: { type: "string" },
+        "account owner": { type: "string" },
+        "a/b~c%": { type: "string" },
+      },
+    }
+    expect(
+      checkFrontmatter(schema, { région: 1, "account owner": 2, "a/b~c%": 3 }, "Customer"),
+    ).toEqual([
+      { path: ["région"], message: "`région` must be a string (got a number)." },
+      { path: ["account owner"], message: "`account owner` must be a string (got a number)." },
+      { path: ["a/b~c%"], message: "`a/b~c%` must be a string (got a number)." },
+    ])
+  })
+
+  it("reports a field the type doesn't have once, whatever characters it has", () => {
+    const schema = { title: "Customer", properties: {}, additionalProperties: false }
+    expect(checkFrontmatter(schema, { "account owner": 1 }, "Customer")).toEqual([
+      {
+        path: ["account owner"],
+        message: "`account owner` isn't a field of the Customer type.",
+      },
+    ])
+  })
+
+  it("reports a field whose name has a lone surrogate, rather than throwing", () => {
+    const schema = {
+      title: "Customer",
+      properties: { owner: { type: "object", additionalProperties: false } },
+    }
+    expect(checkFrontmatter(schema, { owner: { "\ud800": 1 } }, "Customer")).toEqual([
+      {
+        path: ["owner", "\ud800"],
+        message: "`owner.\ud800` isn't a field of the Customer type.",
+      },
+    ])
+  })
+
+  it("checks a schema by the keywords of the draft it declares", () => {
+    const pair = { items: [{ type: "string" }], additionalItems: false }
+    const found = ($schema: string) =>
+      checkFrontmatter({ $schema, title: "T", properties: { pair } }, { pair: ["a", 2] }, "T")
+    // `items` as a list went in 2020-12; draft 6 is checked as 7, which has it.
+    for (const draft of ["draft-04", "draft-06", "draft-07"]) {
+      expect(found(`http://json-schema.org/${draft}/schema#`)).toContainEqual({
+        path: ["pair", 1],
+        message: "`pair[1]` isn't allowed in the T type.",
+      })
+    }
+    expect(found("https://json-schema.org/draft/2020-12/schema")).toEqual([])
+  })
+
   it("imports only the schema validator, OKF's model, and its own helpers", () => {
     const src = join(import.meta.dirname, "..", "src")
     const imports = (file: string) =>
