@@ -73,6 +73,14 @@ describe("okforest", () => {
     expect((await run(args)).stderr).toContain(`okforest: Unknown option \`${option}\`.`)
   })
 
+  it("exits 2 for an option without its value, as Node says it", async () => {
+    expect(await run(["validate", "--format"])).toMatchObject({
+      code: 2,
+      stdout: "",
+      stderr: expect.stringMatching(/^okforest: Option '--format <value>' argument missing/),
+    })
+  })
+
   it("lists its exit codes, and validate's", async () => {
     for (const args of [["--help"], ["validate", "--help"]]) {
       expect((await run(args)).stdout).toMatch(/^Exit codes\n {2}0 .*\n {2}1 .*\n {2}2 /m)
