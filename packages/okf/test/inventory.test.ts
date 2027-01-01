@@ -156,6 +156,14 @@ describe("editDistance", () => {
     expect(editDistance("abc", "cab", 5)).toBe(2)
   })
 
+  it("compares long words that are nearly the same in time with their length", () => {
+    const long = "a".repeat(15_000)
+    const start = performance.now()
+    expect(editDistance(`${long}bc`, `${long}cb`, 2)).toBe(1)
+    expect(editDistance(`x${long}`, `${long}y`, 2)).toBe(2)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
   it("stops past the limit, swaps or not", () => {
     expect(editDistance("metric", "mteirc", 1)).toBe(2)
     expect(editDistance("abcdef", "badcfe", 2)).toBe(3)

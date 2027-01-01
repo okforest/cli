@@ -739,6 +739,20 @@ describe("okforest/placeholder", () => {
     expect(findings.map((f) => /placeholder `(.*)`/.exec(f)?.[1])).toEqual(tags)
   })
 
+  it("says where each placeholder is, along a line and down the lines", async () => {
+    const body = "{{a}} {{b}}\nx {{c}} {{d}}\n\n  {{e}}\n{{f}} [TODO]"
+    const findings = await only("okforest/placeholder", { "a.md": concept("", body) })
+    expect(findings.map((f) => f.split(" ")[0])).toEqual([
+      "a.md:7:1",
+      "a.md:7:7",
+      "a.md:8:3",
+      "a.md:8:9",
+      "a.md:10:3",
+      "a.md:11:1",
+      "a.md:11:7",
+    ])
+  })
+
   it("finds a placeholder inside one that never closes", async () => {
     const body = `\${a $5 \${b} [TODO: see [TODO: c]`
     const findings = await only("okforest/placeholder", { "a.md": concept("", body) })
@@ -751,6 +765,7 @@ describe("okforest/placeholder", () => {
     ["a tag's spaces", `<div${" ".repeat(3000)}=>`],
     ["unclosed braces", "${".repeat(100_000)],
     ["unclosed [TODO", "[TODO ".repeat(40_000)],
+    ["placeholders on thousands of lines", "{{a}}\n".repeat(20_000)],
   ])("takes no time over %s", async (_, body) => {
     const tree = parseTree([{ path: "a.md", text: concept("", body) }])
     const start = performance.now()

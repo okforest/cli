@@ -129,10 +129,11 @@ export const placeholder: Rule = {
       if (!start) return
       if (node.type === "text") {
         for (const { pattern, what } of TEXT_PLACEHOLDERS) {
+          const position = positionsIn(node.value, start)
           for (const match of node.value.matchAll(pattern)) {
             report({
               file: file.path,
-              ...offsetIn(node.value, match.index, start),
+              ...position(match.index),
               message: `Unrendered ${what} ${show(match[0])}.`,
             })
           }
@@ -169,10 +170,11 @@ export const wikilink: Rule = {
   checkFile(file, { report }) {
     visit(file.ast, (node) => {
       if (node.type !== "text" || !node.position) return
+      const position = positionsIn(node.value, node.position.start)
       for (const match of node.value.matchAll(/\[\[([^[\]\n]+)\]\]/g)) {
         report({
           file: file.path,
-          ...offsetIn(node.value, match.index, node.position.start),
+          ...position(match.index),
           message: `${show(match[0])} is a wikilink, not an OKF link: write \`[${match[1]}](${slugify(match[1] as string) || "concept"}.md)\` with the concept's path.`,
         })
       }
@@ -180,13 +182,21 @@ export const wikilink: Rule = {
   },
 }
 
-/** Line and column of `index` within a text node starting at `start`. */
-function offsetIn(value: string, index: number, start: { line: number; column: number }) {
-  const before = value.slice(0, index)
-  const newlines = before.split("\n").length - 1
-  return newlines === 0
-    ? { line: start.line, column: start.column + index }
-    : { line: start.line + newlines, column: index - before.lastIndexOf("\n") }
+/** Finds the line and column of indexes within a text node starting at
+ * `start`, given in order: it reads on from the last one's line, so a text
+ * with thousands of matches is read once. */
+function positionsIn(value: string, start: { line: number; column: number }) {
+  let line = start.line
+  let lineStart = 0
+  let newline = value.indexOf("\n")
+  return (index: number) => {
+    while (newline !== -1 && newline < index) {
+      line++
+      lineStart = newline + 1
+      newline = value.indexOf("\n", lineStart)
+    }
+    return { line, column: index - lineStart + (lineStart === 0 ? start.column : 1) }
+  }
 }
 
 /** Where Claude Code alone reads an agent's instructions. */
