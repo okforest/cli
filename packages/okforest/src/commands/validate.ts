@@ -1,5 +1,6 @@
 import {
   type Finding,
+  relaxedSummary,
   ruleUrl,
   toReport,
   type ValidationResult,
@@ -85,7 +86,8 @@ function ruleDocs(findings: readonly Finding[], io: Io): string[] {
 
 function summary(result: ValidationResult, io: Io): string {
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
-  const scope = `${plural(result.concepts, "concept")} in ${plural(result.files, "file")}`
+  const relaxed = relaxedSummary(result.adjusted)
+  const scope = `${plural(result.concepts, "concept")} in ${plural(result.files, "file")}${relaxed ? ` · ${relaxed}` : ""}`
   if (result.findings.length === 0) return `${paint(io, "green", "✔")} No problems · ${scope}`
   const counts = `${plural(result.errors, "error")}, ${plural(result.warnings, "warning")}, ${result.infos} info`
   return result.ok

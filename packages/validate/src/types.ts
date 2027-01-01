@@ -1,4 +1,5 @@
 import type { Concept, OtherMarkdown, ReservedMarkdown, TreeOutline } from "@okforest/okf"
+import type { RuleSettings } from "./rule-settings.js"
 
 /** `error` fails validation; `warning` and `info` are reported but never fail. */
 export type Severity = "error" | "warning" | "info"
@@ -22,12 +23,31 @@ export interface Report {
   column?: number
 }
 
+/** A rule's options as the tree's settings give them, by name. */
+export type RuleOptions = Readonly<Record<string, readonly string[]>>
+
+/** A rule the tree's settings (`rules` in `.okforest/settings.yaml`) change. */
+export interface AdjustedRule {
+  ruleId: string
+  /** Its severity without the tree's settings: the caller's, or its own. */
+  defaultSeverity: Severity
+  /** The severity it ran with, or `off`. */
+  severity: Severity | "off"
+  /** The options the settings give it, when they give any. */
+  options?: RuleOptions
+}
+
 /** What a rule's checks are given: the tree's outline (its paths and
  * settings), and the run's means of reporting and sharing. */
 export interface CheckContext {
   /** The tree's paths and settings. Rules are given each file, so they
    * never read one themselves. */
   outline: Omit<TreeOutline, "read">
+  /** The rule's own options from the tree's settings ({@link Rule.options}),
+   * well formed; empty when it has none. */
+  options: RuleOptions
+  /** The tree's `rules` setting as read, with what's wrong with it. */
+  ruleSettings: RuleSettings
   /** The instant staleness and dates are judged against. */
   now: Date
   report(report: Report): void
@@ -52,8 +72,11 @@ export interface CheckContext {
  */
 export interface Rule {
   id: string
-  /** Default severity; callers may override it per rule. */
+  /** Default severity; the tree's settings and callers may override it. */
   severity: Severity
+  /** The options a tree's settings may give it, by name, and what each
+   * holds: a list of globs. */
+  options?: Readonly<Record<string, "globs">>
   /** One sentence: what the rule checks. */
   description: string
   /** Checks one of the tree's markdown files: a concept, `index.md`, or
@@ -70,7 +93,8 @@ export interface Rule {
 export interface ValidateOptions {
   /** Rules to run; defaults to {@link defaultRules}. */
   rules?: readonly Rule[]
-  /** Per-rule severity overrides, or `off` to skip a rule. */
+  /** Per-rule severity overrides, or `off` to skip a rule. They come before
+   * the tree's own (`rules` in its settings), and have none of its limits. */
   severity?: Readonly<Record<string, Severity | "off">>
   /** Defaults to the current time. */
   now?: Date
@@ -121,6 +145,9 @@ export interface ValidationResult {
   concepts: number
   /** Markdown files checked: concepts plus `index.md` and `log.md` files. */
   files: number
+  /** The rules the tree's settings change, by ID: what they turn off or
+   * lower isn't in `findings`, or counts for less. */
+  adjusted: AdjustedRule[]
   /** True when there are no errors. */
   ok: boolean
 }

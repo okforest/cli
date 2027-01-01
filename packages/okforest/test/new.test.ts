@@ -39,6 +39,16 @@ async function metrics() {
 }
 
 describe("okforest new", () => {
+  it("checks the page by the tree's own rules, and says what they relax", async () => {
+    await metrics()
+    const add = (path: string) => run(["new", "Metric", path, "--root", work])
+    expect((await add("metrics/Monthly_Churn.md")).stdout).toContain("okforest/slug")
+    await write(".okforest/settings.yaml", "rules:\n  okforest/slug: off\n  okf/title: info\n")
+    const { stdout } = await add("metrics/Yearly_Churn.md")
+    expect(stdout).not.toContain("okforest/slug")
+    expect(stdout).toContain("2 rules relaxed in .okforest/settings.yaml (1 off, 1 lowered)")
+  })
+
   it("starts the page from its type's template, as written, and lists it", async () => {
     await metrics()
     const { code, stdout } = await run(

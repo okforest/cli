@@ -225,8 +225,8 @@ export const settingsFile: Rule = {
   id: "okforest/settings",
   severity: "error",
   description:
-    "`.okforest/settings.yaml` (spelled `.yaml`) holds well-formed settings: a `name` of up to 100 characters, a `description` of up to 4,000, and `ignore` globs.",
-  checkTree({ outline, report }) {
+    "`.okforest/settings.yaml` (spelled `.yaml`) holds well-formed settings: a `name` of up to 100 characters, a `description` of up to 4,000, `ignore` globs, and `rules` with the severities they may have.",
+  checkTree({ outline, ruleSettings, report }) {
     if (outline.files.includes(MISSPELLED_SETTINGS_PATH)) {
       report({
         file: MISSPELLED_SETTINGS_PATH,
@@ -272,12 +272,15 @@ export const settingsFile: Rule = {
         })
       }
     }
+    for (const { unknown, path, message } of ruleSettings.problems) {
+      if (!unknown) problem(path, message)
+    }
   },
 }
 
 /** The settings `.okforest/settings.yaml` may hold (docs: /docs/settings/;
  * kept in step with `schemas/settings.schema.json` by a test). */
-export const SETTINGS_KEYS: readonly string[] = ["name", "description", "ignore"]
+export const SETTINGS_KEYS: readonly string[] = ["name", "description", "ignore", "rules"]
 
 /** Settings OKForest doesn't know are ignored, so a misspelled key loses its
  * setting without a word; this says so. A warning: a newer OKForest may know
@@ -286,10 +289,18 @@ export const settingsKeys: Rule = {
   id: "okforest/settings-keys",
   severity: "warning",
   description:
-    "`.okforest/settings.yaml` uses only the settings OKForest knows; others, such as a misspelled key, are ignored.",
-  checkTree({ outline, report }) {
+    "`.okforest/settings.yaml` uses only the settings, rules, and options OKForest knows; others, such as a misspelled key, are ignored.",
+  checkTree({ outline, ruleSettings, report }) {
     const settings = outline.settings
     if (!settings?.data) return
+    for (const { unknown, path, message } of ruleSettings.problems) {
+      if (!unknown) continue
+      report({
+        file: settings.path,
+        ...(settings.locate(path) ?? { line: 1, column: 1 }),
+        message,
+      })
+    }
     const listed = SETTINGS_KEYS.map((k) => `\`${k}\``).join(", ")
     for (const key of Object.keys(settings.data)) {
       if (SETTINGS_KEYS.includes(key)) continue

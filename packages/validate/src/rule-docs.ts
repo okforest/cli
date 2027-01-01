@@ -168,7 +168,7 @@ Churn is the customers who cancel in a month, divided by the customers at its st
 
   "okf/broken-link": {
     title: "Links point at files that exist",
-    why: `Concepts link to each other with ordinary markdown links, relative to the linking file's folder, like \`./other.md\`, or from the tree's root, like \`/tables/customers.md\` ([§6.1](${SPEC}#61-links-between-concepts)). Each survives a different move: a relative link survives renaming or moving a folder that holds both pages, and a link from the root survives moving the page that has it. In a tree kept in a folder of its repository (\`okf/\`, as the templates have it), only relative links work on GitHub, which reads \`/\` from the repository's root. Path fields such as \`resource\` and \`superseded_by\` are checked too: those written \`/…\`, \`./…\`, or \`../…\`, and under OKF 0.3 a bare one, which resolves from the concept's folder ([§6.2](${SPEC}#62-path-fields)), so a path 0.2's examples wrote from the tree's root needs its leading \`/\`. A source's \`resource\` may describe a scope instead of giving a path ([§5.1](${SPEC}#51-provenance-sources)), so a bare one is reported only when it names a file from the tree's root. OKF says a broken link isn't malformed, since it may point at knowledge not written yet, and consumers must not reject a bundle for one ([§11](${SPEC}#11-conformance)). So this is a warning: it finds links to files that don't exist, and links that climb out of the tree.`,
+    why: `Concepts link to each other with ordinary markdown links, relative to the linking file's folder, like \`./other.md\`, or from the tree's root, like \`/tables/customers.md\` ([§6.1](${SPEC}#61-links-between-concepts)). Each survives a different move: a relative link survives renaming or moving a folder that holds both pages, and a link from the root survives moving the page that has it. In a tree kept in a folder of its repository (\`okf/\`, as the templates have it), only relative links work on GitHub, which reads \`/\` from the repository's root. Path fields such as \`resource\` and \`superseded_by\` are checked too: those written \`/…\`, \`./…\`, or \`../…\`, and under OKF 0.3 a bare one, which resolves from the concept's folder ([§6.2](${SPEC}#62-path-fields)), so a path 0.2's examples wrote from the tree's root needs its leading \`/\`. A source's \`resource\` may describe a scope instead of giving a path ([§5.1](${SPEC}#51-provenance-sources)), so a bare one is reported only when it names a file from the tree's root. OKF says a broken link isn't malformed, since it may point at knowledge not written yet, and consumers must not reject a bundle for one ([§11](${SPEC}#11-conformance)). So this is a warning: it finds links to files that don't exist, and links that climb out of the tree. When some are on purpose, such as links to source code beside the tree, list them as globs under this rule's \`allow\` in the tree's [settings](${SITE}/docs/settings/#rules), and the rest are still reported.`,
     example: {
       file: "churn.md",
       fails: `---
@@ -695,7 +695,7 @@ ${CHURN_BODY}
 
   "okforest/settings": {
     title: "A tree's settings.yaml is well formed",
-    why: `\`.okforest/settings.yaml\` holds a tree's settings for OKForest: a \`name\` and \`description\`, which OKForest shows for the tree, and \`ignore\` globs for markdown files that aren't concepts. The file and every setting in it are optional, but what's there must be well formed. Each setting, and the glob syntax, are in [Settings](${SITE}/docs/settings/).`,
+    why: `\`.okforest/settings.yaml\` holds a tree's settings for OKForest: a \`name\` and \`description\`, which OKForest shows for the tree, \`ignore\` globs for markdown files that aren't concepts, and \`rules\`, which changes a rule's severity or turns it off. What OKF requires is always an error, and this rule and \`okforest/settings-keys\` are always on. The file and every setting in it are optional, but what's there must be well formed. Each setting, and the glob syntax, are in [Settings](${SITE}/docs/settings/).`,
     example: {
       file: ".okforest/settings.yaml",
       fails: `name: 42
@@ -711,7 +711,7 @@ description: What Acme's teams know about customers, billing, and retention.
 
   "okforest/settings-keys": {
     title: "Unknown keys in settings.yaml",
-    why: `OKForest ignores settings it doesn't know, so a misspelled one is lost without a word. This warning catches it, and suggests the setting you probably meant. The settings are \`name\`, \`description\`, and \`ignore\` ([Settings](${SITE}/docs/settings/)).`,
+    why: `OKForest ignores settings it doesn't know, so a misspelled one is lost without a word. This warning catches it, and suggests the setting you probably meant. The same goes for a rule, or a rule's option, in \`rules\`. The settings are \`name\`, \`description\`, \`ignore\`, and \`rules\` ([Settings](${SITE}/docs/settings/)).`,
     example: {
       file: ".okforest/settings.yaml",
       fails: `nmae: Acme knowledge

@@ -1,11 +1,20 @@
 import type { Concept, OtherMarkdown, ReservedMarkdown, Tree, TreeOutline } from "@okforest/okf"
+import { readRuleSettings } from "./rule-settings.js"
 import { defaultDiagramLoaders } from "./rules/diagrams.js"
 import { defaultRules } from "./rules/index.js"
-import type { CheckContext, Finding, Rule, ValidateOptions, ValidationResult } from "./types.js"
+import type {
+  AdjustedRule,
+  CheckContext,
+  Finding,
+  Rule,
+  ValidateOptions,
+  ValidationResult,
+} from "./types.js"
 
 /**
  * Validate a tree. Rules run in order; each finding carries its rule's
- * severity (or the override in `options.severity`). Resources created with
+ * severity, or the one `options.severity` gives it, or else the tree's
+ * settings. Resources created with
  * `once` are disposed before returning, even when a rule throws.
  */
 export async function validate(
@@ -69,6 +78,7 @@ export function treeChecker(outline: TreeOutline, options: ValidateOptions = {})
 class Run {
   readonly #rules: { rule: Rule; context: CheckContext }[] = []
   readonly #findings: Finding[] = []
+  readonly #adjusted: AdjustedRule[] = []
   readonly #disposers: (() => unknown)[] = []
   #concepts = 0
   #files = 0
@@ -88,13 +98,29 @@ class Run {
       if (dispose) this.#disposers.push(() => created.then(dispose))
       return created
     }
-    for (const rule of options.rules ?? defaultRules) {
-      const severity = options.severity?.[rule.id] ?? rule.severity
+    const rules = options.rules ?? defaultRules
+    // A rule this run leaves out is still one the settings may name.
+    const ruleSettings = readRuleSettings(outline.settings, [...defaultRules, ...rules])
+    for (const rule of rules) {
+      const given = options.severity?.[rule.id]
+      const severity = given ?? ruleSettings.severity.get(rule.id) ?? rule.severity
+      const ruleOptions = ruleSettings.options.get(rule.id)
+      const defaultSeverity = given ?? rule.severity
+      if (defaultSeverity !== "off" && (ruleOptions || severity !== defaultSeverity)) {
+        this.#adjusted.push({
+          ruleId: rule.id,
+          defaultSeverity,
+          severity,
+          ...(ruleOptions ? { options: ruleOptions } : {}),
+        })
+      }
       if (severity === "off") continue
       this.#rules.push({
         rule,
         context: {
           outline,
+          options: ruleOptions ?? {},
+          ruleSettings,
           now,
           once,
           diagrams,
@@ -133,6 +159,7 @@ class Run {
       infos: count("info"),
       concepts: this.#concepts,
       files: this.#files,
+      adjusted: this.#adjusted.sort((a, b) => compare(a.ruleId, b.ruleId)),
       ok: errors === 0,
     }
   }

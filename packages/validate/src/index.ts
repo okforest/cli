@@ -15,10 +15,12 @@ export {
   type ValidationReport,
 } from "./report.js"
 export { RULE_TITLE_CHARS, type RuleDocs, type RuleExample, ruleDocs } from "./rule-docs.js"
+export { type RuleSettingProblem, type RuleSettings, relaxedSummary } from "./rule-settings.js"
 export { defaultDiagramLoaders } from "./rules/diagrams.js"
 export { defaultRules, okforestRules, okfRules } from "./rules/index.js"
 export { SETTINGS_KEYS } from "./rules/okforest.js"
 export type {
+  AdjustedRule,
   CheckContext,
   D2Module,
   DiagramLoaders,
@@ -26,6 +28,7 @@ export type {
   MermaidModule,
   Report,
   Rule,
+  RuleOptions,
   Severity,
   Unavailable,
   ValidateOptions,

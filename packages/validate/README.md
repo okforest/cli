@@ -19,7 +19,10 @@ for (const f of result.findings) {
 
 Options: `rules` (defaults to `defaultRules`, which is `okfRules` plus
 `okforestRules`), `severity` (per-rule overrides, or `"off"`), and `now` (for
-date checks). A rule is `{ id, severity, description }` with
+date checks). A tree's own settings can change rules too (`rules:` in
+`.okforest/settings.yaml`), and your `severity` comes before them.
+`result.adjusted` lists the rules the tree changed, and
+`relaxedSummary(result.adjusted)` says in a few words how many it relaxed. A rule is `{ id, severity, description }` with
 `checkFile(file, context)`, run for each concept, `index.md`, and `log.md`,
 and `checkTree(context)`, run once on the tree's outline (its paths and
 settings), so your own rules plug in alongside the built-in ones.

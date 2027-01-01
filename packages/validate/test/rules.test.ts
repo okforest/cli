@@ -694,13 +694,13 @@ describe("okforest/settings-keys", () => {
 
   it("reports diagrams, a setting OKForest no longer reads", async () => {
     expect(await keys("diagrams:\n  mermaid:\n    renderer: pele\n")).toEqual([
-      ".okforest/settings.yaml:1:1 warning okforest/settings-keys Unknown setting `diagrams`, ignored. The settings are `name`, `description`, `ignore`.",
+      ".okforest/settings.yaml:1:1 warning okforest/settings-keys Unknown setting `diagrams`, ignored. The settings are `name`, `description`, `ignore`, `rules`.",
     ])
   })
 
   it("reports a setting where it's written", async () => {
     expect(await keys("name: n\n2026: launch\n")).toEqual([
-      ".okforest/settings.yaml:2:1 warning okforest/settings-keys Unknown setting `2026`, ignored. The settings are `name`, `description`, `ignore`.",
+      ".okforest/settings.yaml:2:1 warning okforest/settings-keys Unknown setting `2026`, ignored. The settings are `name`, `description`, `ignore`, `rules`.",
     ])
   })
 
@@ -709,7 +709,7 @@ describe("okforest/settings-keys", () => {
     const warning = vi.spyOn(process, "emitWarning").mockImplementation(() => {})
     try {
       expect(await keys("name: n\n? [a, b]\n: x\n")).toEqual([
-        ".okforest/settings.yaml:1:1 warning okforest/settings-keys Unknown setting `[ a, b ]`, ignored. The settings are `name`, `description`, `ignore`.",
+        ".okforest/settings.yaml:1:1 warning okforest/settings-keys Unknown setting `[ a, b ]`, ignored. The settings are `name`, `description`, `ignore`, `rules`.",
       ])
     } finally {
       warning.mockRestore()
@@ -719,7 +719,7 @@ describe("okforest/settings-keys", () => {
   it("names a likely misspelling, and lists the settings otherwise", async () => {
     expect(await keys("nmae: Sales\ncolor: green\n")).toEqual([
       ".okforest/settings.yaml:1:1 warning okforest/settings-keys Unknown setting `nmae`: did you mean `name`? Unknown settings are ignored.",
-      ".okforest/settings.yaml:2:1 warning okforest/settings-keys Unknown setting `color`, ignored. The settings are `name`, `description`, `ignore`.",
+      ".okforest/settings.yaml:2:1 warning okforest/settings-keys Unknown setting `color`, ignored. The settings are `name`, `description`, `ignore`, `rules`.",
     ])
   })
 })

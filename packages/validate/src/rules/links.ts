@@ -1,5 +1,5 @@
-import { type Concept, isRecord, type KeyPath } from "@okforest/okf"
-import type { CheckContext, Rule } from "../types.js"
+import { type Concept, globMatcher, isRecord, type KeyPath, linkPath } from "@okforest/okf"
+import type { CheckContext, Rule, RuleOptions } from "../types.js"
 import { at, isOkf03, show } from "../util.js"
 
 /** A path that says where it starts: `/…`, `./…`, or `../…`. */
@@ -76,7 +76,7 @@ function resolveField(
   value: string,
   paths: ReadonlySet<string>,
 ): "ok" | "missing" | "outside" {
-  const target = value.replace(/[?#].*$/, "")
+  const target = linkPath(value)
   const base = target.startsWith("/") ? [] : concept.path.split("/").slice(0, -1)
   const parts = [...base]
   for (const segment of target.split("/")) {
@@ -92,16 +92,62 @@ function resolveField(
   return resolved === "" || paths.has(resolved) ? "ok" : "missing"
 }
 
+/** A link as `allow` compares it: its path, with each `folder/..` taken out, so
+ * `apps/**` never covers `apps/../secret.md`. */
+function plainLink(link: string): string {
+  const path = linkPath(link)
+  const out: string[] = []
+  const segments = path.split("/")
+  segments.forEach((segment, i) => {
+    const inFolder = out.length > 0 && out.at(-1) !== ".."
+    if (segment === ".." && inFolder) out.pop()
+    else if (segment === "..") out.push(segment)
+    else if (segment !== "" && segment !== ".") out.push(segment)
+    // What ends at a folder keeps its `/`, which `folder/` matches. `../..` is as written.
+    const last = i === segments.length - 1
+    const back = segment === ".." && inFolder && out.length > 0 && out.at(-1) !== ".."
+    if (last && (segment === "" || segment === "." || back)) out.push("")
+  })
+  return `${path.startsWith("/") ? "/" : ""}${out.join("/")}`
+}
+
+const allowMatchers = new WeakMap<RuleOptions, (link: string) => boolean>()
+
+/** Whether a link matches one of the globs a tree allows, as links are
+ * written: one starting with `/` is from the tree's root, and matches only a
+ * glob that does too, or that starts with `**`. */
+function allowedBy(options: RuleOptions): (link: string) => boolean {
+  let allowed = allowMatchers.get(options)
+  if (!allowed) {
+    const globs = (options.allow ?? []).map((glob) => ({
+      rooted: glob.startsWith("/"),
+      anywhere: glob.startsWith("**"),
+      matches: globMatcher(glob),
+    }))
+    allowed = (link) => {
+      if (globs.length === 0) return false
+      const plain = plainLink(link)
+      const rooted = plain.startsWith("/")
+      const path = rooted ? plain.slice(1) : plain
+      return globs.some((glob) => (glob.anywhere || glob.rooted === rooted) && glob.matches(path))
+    }
+    allowMatchers.set(options, allowed)
+  }
+  return allowed
+}
+
 /** OKF §6.1: consumers tolerate broken links, so this is a warning, never an error. */
 export const brokenLink: Rule = {
   id: "okf/broken-link",
   severity: "warning",
   description:
     "Links within the tree point at files that exist (a warning: OKF says never reject a bundle for broken links, §6.1, §11).",
+  options: { allow: "globs" },
   checkFile(file, context) {
-    const { outline, report } = context
+    const { outline, options, report } = context
+    const allowed = allowedBy(options)
     for (const link of file.links) {
-      if (link.kind !== "internal" || link.exists) continue
+      if (link.kind !== "internal" || link.exists || allowed(link.target)) continue
       report({
         file: link.from,
         line: link.line,
@@ -119,7 +165,7 @@ export const brokenLink: Rule = {
     const paths = pathsOf(outline)
     for (const { value, path, maybe } of pathFields(file, isOkf03(context))) {
       const result = resolveField(file, value, paths.all)
-      if (result === "ok") continue
+      if (result === "ok" || allowed(value)) continue
       // OKF 0.3 resolves a bare path from the concept's folder; one written
       // from the tree's root, as 0.2's examples did, needs its leading `/`.
       // Only a file there shows that what may be a descriptor is a path: a
@@ -127,7 +173,7 @@ export const brokenLink: Rule = {
       const fromRoot =
         result === "missing" &&
         !EXPLICIT.test(value) &&
-        resolveField(file, `/${value}`, maybe ? paths.files : paths.all) === "ok"
+        resolveField(file, `/${value.trim()}`, maybe ? paths.files : paths.all) === "ok"
       if (maybe && !fromRoot) continue
       report({
         file: file.path,

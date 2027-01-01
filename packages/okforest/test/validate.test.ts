@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { REPORT_SCHEMA_VERSION } from "@okforest/validate"
@@ -51,6 +51,34 @@ describe("okforest validate", () => {
       message: "`generated` must be a mapping: `generated: { by: <actor>, at: <datetime> }`.",
       docs: "https://www.okforest.ai/docs/rules/okf/generated/",
     })
+  })
+
+  it("says what the tree's settings relax, even with no problems", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "okforest-rules-"))
+    try {
+      await mkdir(join(dir, ".okforest"))
+      await writeFile(
+        join(dir, ".okforest", "settings.yaml"),
+        "rules:\n  okforest/slug: off\n  okf/title: info\n  okforest/placeholder: error\n",
+      )
+      await writeFile(
+        join(dir, "Not_A Slug.md"),
+        "---\ntype: Note\ntitle: A\ndescription: An example.\n---\n",
+      )
+      const text = await run(["validate"], { cwd: dir })
+      expect(text.stdout).toContain(
+        "· 2 rules relaxed in .okforest/settings.yaml (1 off, 1 lowered)\n",
+      )
+      expect(text.stdout).not.toContain("okforest/slug")
+      const json = JSON.parse((await run(["validate", "--format", "json"], { cwd: dir })).stdout)
+      expect(json.adjusted).toEqual([
+        { ruleId: "okf/title", defaultSeverity: "warning", severity: "info" },
+        { ruleId: "okforest/placeholder", defaultSeverity: "warning", severity: "error" },
+        { ruleId: "okforest/slug", defaultSeverity: "warning", severity: "off" },
+      ])
+    } finally {
+      await rm(dir, { recursive: true })
+    }
   })
 
   it("colors output when asked", async () => {
