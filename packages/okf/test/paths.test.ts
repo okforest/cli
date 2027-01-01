@@ -1,4 +1,4 @@
-import { globMatcher, globToRegExp, linkPath } from "../src/index.js"
+import { globMatcher, linkPath } from "../src/index.js"
 import { basename, dirname, isExternal, normalize } from "../src/paths.js"
 
 describe("paths", () => {
@@ -27,11 +27,8 @@ describe("paths", () => {
   })
 })
 
-describe.each([
-  ["globMatcher", globMatcher],
-  ["globToRegExp", (glob: string) => (path: string) => globToRegExp(glob).test(path)],
-])("%s", (_, matcher) => {
-  const matches = (glob: string, path: string) => matcher(glob)(path)
+describe("globMatcher", () => {
+  const matches = (glob: string, path: string) => globMatcher(glob)(path)
 
   it("matches within one segment with * and ?", () => {
     expect(matches("*.md", "FOLLOWUPS.md")).toBe(true)
@@ -52,28 +49,28 @@ describe.each([
     expect(matches("/FOLLOWUPS.md", "FOLLOWUPS.md")).toBe(true)
   })
 
-  it("escapes regular-expression characters", () => {
+  it("takes other characters as they are", () => {
     expect(matches("a+b (1).md", "a+b (1).md")).toBe(true)
     expect(matches("a.md", "aXmd")).toBe(false)
   })
-})
 
-describe("globMatcher", () => {
-  it("matches exactly what the regular expression does", () => {
-    const words = (alphabet: string[], length: number): string[] =>
-      length === 0
-        ? [""]
-        : words(alphabet, length - 1).flatMap((word) => [word, ...alphabet.map((c) => word + c)])
-    const paths = [...new Set(words(["a", "b", "/"], 5))]
-    for (const glob of new Set(words(["a", "/", "*", "**", "**/", "?"], 4))) {
-      const matches = globMatcher(glob)
-      const pattern = globToRegExp(glob)
-      const differ = paths.filter((path) => matches(path) !== pattern.test(path))
-      expect({ glob, differ }).toEqual({ glob, differ: [] })
-    }
+  it.each([
+    ["**/a", "a", true],
+    ["**/a", "b/a", true],
+    ["**/a", "ba", false],
+    ["a/**/b", "a/b", true],
+    ["a/**/b", "a/c/d/b", true],
+    ["a/**/b", "a/cb", false],
+    ["a**b", "a/c/b", true],
+    ["a/**", "a", false],
+    ["*", "", true],
+    ["?", "", false],
+    ["a*", "a/b", false],
+  ])("matches %s with %s: %s", (glob, path, expected) => {
+    expect(matches(glob, path)).toBe(expected)
   })
 
-  it("is quick on a glob whose regular expression would never finish", () => {
+  it("is quick whatever the glob", () => {
     const path = `${"a/".repeat(100)}y`
     expect(globMatcher(`${"**/".repeat(100)}x`)(path)).toBe(false)
     expect(globMatcher(`${"*a".repeat(100)}x`)("a".repeat(200))).toBe(false)

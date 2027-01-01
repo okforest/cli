@@ -96,27 +96,3 @@ export function globMatcher(glob: string): (path: string) => boolean {
     return ends[path.length] === true
   }
 }
-
-/** A glob as a regular expression, which matches what {@link globMatcher}
- * does.
- * @deprecated Use {@link globMatcher}: some globs, such as `**` over and over,
- * make a regular expression that takes exponential time. */
-export function globToRegExp(glob: string): RegExp {
-  const pattern = glob.replace(/^\.?\//, "").replace(/\/$/, "/**")
-  let source = ""
-  for (let i = 0; i < pattern.length; i++) {
-    const char = pattern[i] as string
-    if (char === "*" && pattern[i + 1] === "*") {
-      const slash = pattern[i + 2] === "/"
-      source += slash ? "(?:.*/)?" : ".*"
-      i += slash ? 2 : 1
-    } else if (char === "*") {
-      source += "[^/]*"
-    } else if (char === "?") {
-      source += "[^/]"
-    } else {
-      source += char.replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    }
-  }
-  return new RegExp(`^${source}$`)
-}
