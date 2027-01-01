@@ -1,4 +1,5 @@
-import { concept, lines, only, validateFiles } from "./helpers.js"
+import { parseTree } from "@okforest/okf"
+import { concept, lines, NOW, only, validateFiles } from "./helpers.js"
 
 // Branches the per-rule fixtures don't reach. Each test names the rule it covers.
 
@@ -360,6 +361,34 @@ describe("okf/datetime", () => {
   })
 })
 
+describe("okf/datetime and what's read", () => {
+  const AT = ["2026-06-30T14:00Z", "2026-06-30T14:00:00+0000", "2016-12-31T23:59:60Z"]
+  const tree = (version: string, at: string) => ({
+    "index.md": `---\nokf_version: "${version}"\n---\n\n# T\n\n* [A](a.md) - A.\n`,
+    "a.md": concept(
+      `verified: { by: "human:jane", at: "${at}" }\nstale_after: "2099${at.slice(4)}"`,
+    ),
+  })
+
+  it.each(AT)("never passes a timestamp that isn't read: %s", async (at) => {
+    const files = tree("0.2", at)
+    expect(await only("okf/datetime", files)).toEqual([])
+    const page = parseTree(Object.entries(files).map(([path, text]) => ({ path, text })))
+      .concepts[0]
+    expect(page?.trustTier).toBe("human-reviewed")
+    expect(page?.isStale(NOW)).toBe(false)
+  })
+
+  it("asks for RFC 3339 under OKF 0.3, which has no shorter form", async () => {
+    expect(await only("okf/datetime", tree("0.3", "2026-06-30T14:00Z"))).toEqual([
+      "a.md:5:31 error okf/datetime `verified.at` must be written in full under OKF 0.3, with its seconds and a colon in any offset, such as `2026-12-31T00:00:00Z` or `2026-12-31T00:00:00+01:00` (got `2026-06-30T14:00Z`).",
+      expect.stringContaining("`stale_after` must be written in full"),
+    ])
+    expect(await only("okf/datetime", tree("0.3", "2026-06-30T14:00:00+0000"))).toHaveLength(2)
+    expect(await only("okf/datetime", tree("0.3", "2016-12-31T23:59:60Z"))).toEqual([])
+  })
+})
+
 describe("okf/actor", () => {
   it("accepts any scheme, and checks a source's author too (OKF 0.3 §7)", async () => {
     expect(
@@ -440,6 +469,17 @@ describe("okf/broken-link", () => {
         ),
         "a/c.sql": undefined,
         "refs/run.md": concept(),
+      }),
+    ).toEqual([])
+  })
+
+  it.each(["0.2", "0.3"])("leaves addresses alone under OKF %s", async (version) => {
+    expect(
+      await only("okf/broken-link", {
+        "index.md": `---\nokf_version: "${version}"\n---\n`,
+        "a.md": concept(
+          'resource: "//cdn.acme.example/spec.pdf"\ncomputation: " https://acme.example/c.sql"\nsources:\n  - { resource: "//acme.example/x" }',
+        ),
       }),
     ).toEqual([])
   })

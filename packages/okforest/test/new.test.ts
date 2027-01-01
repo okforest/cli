@@ -247,6 +247,35 @@ describe("okforest new", () => {
     expect(stderr).toContain(message)
   })
 
+  it("writes an index entry that holds, whatever's in the title, description, or path", async () => {
+    await write("index.md", '---\nokf_version: "0.3"\n---\n\n# T\n\n')
+    const made = await run(
+      [
+        "new",
+        "Note",
+        "q1 (draft)/50% [a] #1.md",
+        "--title",
+        "A\nB \\",
+        "--description",
+        "One.\n\n# Two",
+      ],
+      { cwd: work },
+    )
+    expect(made.stdout).not.toContain("okf/")
+    expect(await read("index.md")).toMatch(
+      /\n\* \[Q1 \(draft\)\]\(q1%20%28draft%29\/index\.md\)\n$/,
+    )
+    expect(await read("q1 (draft)/index.md")).toBe(
+      "# Q1 (draft)\n\n* [A B \\\\](50%25%20[a]%20%231.md) - One. # Two\n",
+    )
+    await run(["new", "Note", " .md"], { cwd: work })
+    expect(await read("index.md")).toMatch(/\* \[\.md\]\(%20\.md\)\n$/)
+    await run(["new", "Note", "___/c.md"], { cwd: work })
+    expect(await read("___/index.md")).toBe("# ___\n\n* [c](c.md)\n")
+    await run(["new", "Note", "b.md", "--title", " \n"], { cwd: work })
+    expect(await read("index.md")).toMatch(/\* \[b\]\(b\.md\)\n$/)
+  })
+
   it("explains itself", async () => {
     const { code, stdout } = await run(["new", "--help"])
     expect(code).toBe(0)

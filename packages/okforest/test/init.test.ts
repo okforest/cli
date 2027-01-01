@@ -90,6 +90,29 @@ describe("okforest init", () => {
     })
   })
 
+  it("refuses a file", async () => {
+    await writeFile(join(work, "notes.md"), "mine\n")
+    expect(await init("notes.md")).toMatchObject({
+      code: 2,
+      stderr: "okforest: Not a directory: notes.md (give a new or empty folder).\n",
+    })
+    expect(await readFile(join(work, "notes.md"), "utf8")).toBe("mine\n")
+  })
+
+  // Windows calls both of these missing.
+  it.skipIf(process.platform === "win32")("refuses a path it can't look in", async () => {
+    await writeFile(join(work, "notes.md"), "mine\n")
+    expect(await init("notes.md/inside")).toMatchObject({
+      code: 2,
+      stderr: expect.stringContaining("Not a directory: notes.md/inside"),
+    })
+    const long = "n".repeat(300)
+    expect(await init(long)).toMatchObject({
+      code: 2,
+      stderr: expect.stringContaining(`Could not read ${long}: ENAMETOOLONG`),
+    })
+  })
+
   it("refuses a non-empty directory", async () => {
     const dir = join(work, "full")
     await mkdir(dir)

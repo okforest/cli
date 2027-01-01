@@ -1,4 +1,4 @@
-import { describeType, isDatetime, isIsoDate, show, slugify } from "../src/util.js"
+import { describeType, isDatetime, isFullDatetime, isIsoDate, show, slugify } from "../src/util.js"
 
 describe("isDatetime", () => {
   it.each([
@@ -24,6 +24,13 @@ describe("isDatetime", () => {
     "2026-06-30T14:00:00+01:60",
     "June 30, 2026",
   ])("rejects %s", (value) => expect(isDatetime(value)).toBe(false))
+
+  it("knows which are written in full", () => {
+    const full = ["2026-06-30T14:00:00Z", "2026-06-30t14:00:00.5z", "2026-06-30T14:00:00+02:00"]
+    const short = ["2026-06-30T14:00Z", "2026-06-30T14:00+02:00", "2026-06-30T14:00:00-0530"]
+    expect(full.filter(isFullDatetime)).toEqual(full)
+    expect(short.filter(isFullDatetime)).toEqual([])
+  })
 
   it("rejects non-strings", () => {
     expect(isDatetime(20260630)).toBe(false)

@@ -3,6 +3,7 @@ import { dirname, join, posix, resolve } from "node:path"
 import { startPage, TYPES_FOLDER } from "@okforest/okf"
 import { type ValidationResult, validate } from "@okforest/validate"
 import { parseOptions } from "../args.js"
+import { indexEntry, oneLine } from "../index-entry.js"
 import { EXIT, type Io, UsageError } from "../io.js"
 import { BUNDLE } from "../starter.js"
 import { loadTree } from "../tree.js"
@@ -83,15 +84,16 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
 
   // Each folder it created gets an index.md listing what's in it, and the
   // outermost is listed in its parent's index.md, when that has one.
-  const label = (values.title ?? name.slice(0, -".md".length)).replace(/[[\]]/g, "\\$&")
-  let entry = `* [${label}](${name})${values.description ? ` - ${values.description}` : ""}`
+  const label =
+    oneLine(values.title ?? "") || oneLine(name.slice(0, -".md".length)) || oneLine(name)
+  let entry = indexEntry(label, name, oneLine(values.description ?? ""))
   const written: string[] = []
   for (const folder of created.toReversed()) {
     const heading = folderTitle(posix.basename(folder))
     const index = `${folder}/index.md`
     await writeFile(resolve(io.cwd, root, index), `# ${heading}\n\n${entry}\n`, { flag: "wx" })
     written.push(index)
-    entry = `* [${heading}](${posix.basename(folder)}/index.md)`
+    entry = indexEntry(heading, `${posix.basename(folder)}/index.md`)
   }
   const parent = posix.dirname(created[0] ?? path)
   const index = parent === "." ? "index.md" : `${parent}/index.md`
@@ -134,8 +136,8 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
 /** A folder's title for its index, from its name: `customer-support` is
  * "Customer support". */
 function folderTitle(name: string): string {
-  const words = name.replace(/[-_]+/g, " ").trim()
-  return (words.charAt(0).toUpperCase() + words.slice(1)).replace(/[[\]]/g, "\\$&")
+  const words = oneLine(name.replace(/[-_]+/g, " ")) || oneLine(name)
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 /** A result narrowed to the new page (and its index), counted again. */

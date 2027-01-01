@@ -64,7 +64,7 @@ async function typesInit(args: readonly string[], io: Io): Promise<number> {
     if (concept.type === undefined) continue
     byType.set(concept.type, [...(byType.get(concept.type) ?? []), concept])
   }
-  const wanted = values.type ?? [...byType.keys()].sort()
+  const wanted = [...new Set(values.type ?? [...byType.keys()].sort())]
   const unknown = wanted.filter((type) => !byType.has(type))
   if (unknown.length > 0) {
     throw new UsageError(
@@ -73,8 +73,9 @@ async function typesInit(args: readonly string[], io: Io): Promise<number> {
   }
   const schemas = new Set(tree.types.flatMap((schema) => (schema.name ? [schema.name] : [])))
   const files = new Set(tree.files)
+  // The type each file is drafted for: two types can share a name (`Foo`, `foo`).
+  const drafts = new Map<string, string>()
   const lines: string[] = []
-  let drafted = 0
   for (const type of wanted) {
     const concepts = byType.get(type) as Concept[]
     const file = `${TYPES_FOLDER}${typeSlug(type)}.schema.json`
@@ -86,6 +87,12 @@ async function typesInit(args: readonly string[], io: Io): Promise<number> {
       lines.push(`  skipped  ${type}: ${file} exists, for another type`)
       continue
     }
+    const other = drafts.get(file)
+    if (other !== undefined) {
+      lines.push(`  skipped  ${type}: ${file} is drafted for ${other}`)
+      continue
+    }
+    drafts.set(file, type)
     const { $schema, ...draft } = draftTypeSchema(type, concepts)
     const schema = {
       $schema,
@@ -93,7 +100,6 @@ async function typesInit(args: readonly string[], io: Io): Promise<number> {
       ...draft,
     }
     const text = `${JSON.stringify(schema, null, 2)}\n`
-    drafted++
     if (values["dry-run"]) {
       lines.push(
         `  ${file}`,
@@ -109,6 +115,7 @@ async function typesInit(args: readonly string[], io: Io): Promise<number> {
     await writeFile(target, text, { flag: "wx" })
     lines.push(`  wrote    ${file}  (${type}, from ${concepts.length})`)
   }
+  const drafted = drafts.size
   const verb = values["dry-run"] ? "Would draft" : "Drafted"
   io.stdout(
     `${verb} ${drafted} type ${drafted === 1 ? "schema" : "schemas"} in ${path}.\n` +

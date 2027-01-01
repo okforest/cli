@@ -28,9 +28,9 @@ describe("the okforest command", () => {
 
   it("exits 2, not validate's 1, on an unforeseen failure, and says what it was", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
-    // A repository can't be made inside a file.
+    // A page can't be made inside a file.
     await writeFile(join(work, "file"), "")
-    process.argv = ["node", "okforest", "init", join(work, "file", "repo")]
+    process.argv = ["node", "okforest", "new", "Note", "file/a.md", "--root", work]
     await import("../src/cli.js")
     expect(process.exitCode).toBe(2)
     expect(error).toHaveBeenCalledWith(expect.any(Error))

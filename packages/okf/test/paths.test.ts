@@ -1,5 +1,5 @@
-import { globMatcher, linkPath } from "../src/index.js"
-import { basename, dirname, isExternal, normalize } from "../src/paths.js"
+import { globMatcher, isExternal, linkPath } from "../src/index.js"
+import { basename, dirname, normalize } from "../src/paths.js"
 
 describe("paths", () => {
   it("splits and normalizes bundle-relative paths", () => {

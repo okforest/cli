@@ -123,6 +123,23 @@ describe("okforest types init", () => {
     )
   })
 
+  it("drafts one schema for types that share a file's name, and for a type named twice", async () => {
+    await write("a.md", "---\ntype: Foo\nowner: jane\n---\n")
+    await write("b.md", "---\ntype: foo\n---\n")
+    const both = await run(["types", "init", "--dry-run"], { cwd: work })
+    expect(both.stdout).toContain("Would draft 1 type schema in .")
+    const result = await run(["types", "init"], { cwd: work })
+    expect(result).toMatchObject({ code: 0, stderr: "" })
+    expect(result.stdout).toContain(
+      "  wrote    .okforest/types/foo.schema.json  (Foo, from 1)\n" +
+        "  skipped  foo: .okforest/types/foo.schema.json is drafted for Foo\n",
+    )
+    await rm(join(work, ".okforest"), { recursive: true })
+    const twice = await run(["types", "init", "--type", "Foo", "--type", "Foo"], { cwd: work })
+    expect(twice).toMatchObject({ code: 0, stderr: "" })
+    expect(twice.stdout).not.toContain("skipped")
+  })
+
   it("names files after their type, in any script", async () => {
     await write("index.md", '---\nokf_version: "0.2"\n---\n# Types\n')
     await write("a.md", "---\ntype: 顧客\n---\n")

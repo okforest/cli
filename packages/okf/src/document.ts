@@ -6,7 +6,7 @@ const DELIMITER = /^---[ \t]*$/
 
 /** Strip a byte-order mark and normalize line endings to LF. */
 export function normalizeText(text: string): string {
-  return text.replace(/^﻿/, "").replace(/\r\n?/g, "\n")
+  return text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
 }
 
 /** A markdown file with its links still unresolved (the tree resolves them). */
