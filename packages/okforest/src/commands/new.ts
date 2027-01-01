@@ -126,7 +126,7 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
   const result = await validate(await loadTree(root, io))
   const mine = result.findings.filter((f) => f.file === path || written.includes(f.file))
   if (mine.length > 0) {
-    io.stdout(toText(onlyThese(mine, 1 + written.length), io))
+    io.stdout(toText(onlyThese(mine, 1 + written.length, result.adjusted), io))
   }
   return EXIT.ok
 }
@@ -139,7 +139,11 @@ function folderTitle(name: string): string {
 }
 
 /** A result narrowed to the new page (and its index), counted again. */
-function onlyThese(findings: ValidationResult["findings"], files: number): ValidationResult {
+function onlyThese(
+  findings: ValidationResult["findings"],
+  files: number,
+  adjusted: ValidationResult["adjusted"],
+): ValidationResult {
   const count = (severity: string) => findings.filter((f) => f.severity === severity).length
   const errors = count("error")
   return {
@@ -149,6 +153,7 @@ function onlyThese(findings: ValidationResult["findings"], files: number): Valid
     infos: count("info"),
     concepts: 1,
     files,
+    adjusted,
     ok: errors === 0,
   }
 }

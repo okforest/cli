@@ -1,4 +1,4 @@
-import { type Concept, isRecord, type KeyPath } from "@okforest/okf"
+import { type Concept, globToRegExp, isRecord, type KeyPath } from "@okforest/okf"
 import type { CheckContext, Rule } from "../types.js"
 import { at, isOkf03, show } from "../util.js"
 
@@ -92,16 +92,29 @@ function resolveField(
   return resolved === "" || paths.has(resolved) ? "ok" : "missing"
 }
 
+/** Whether a link, as written, matches one of the globs a tree allows. A
+ * leading `/` or `./` doesn't count, on either, nor does a link's `#heading`. */
+function allows(globs: readonly string[] | undefined): (target: string) => boolean {
+  const patterns = (globs ?? []).map(globToRegExp)
+  return (target) => {
+    const path = target.replace(/^\.?\//, "")
+    const file = path.replace(/[?#].*$/, "")
+    return patterns.some((pattern) => pattern.test(path) || pattern.test(file))
+  }
+}
+
 /** OKF §6.1: consumers tolerate broken links, so this is a warning, never an error. */
 export const brokenLink: Rule = {
   id: "okf/broken-link",
   severity: "warning",
   description:
     "Links within the tree point at files that exist (a warning: OKF says never reject a bundle for broken links, §6.1, §11).",
+  options: { allow: "globs" },
   checkFile(file, context) {
-    const { outline, report } = context
+    const { outline, options, report } = context
+    const allowed = allows(options.allow)
     for (const link of file.links) {
-      if (link.kind !== "internal" || link.exists) continue
+      if (link.kind !== "internal" || link.exists || allowed(link.target)) continue
       report({
         file: link.from,
         line: link.line,
@@ -119,7 +132,7 @@ export const brokenLink: Rule = {
     const paths = pathsOf(outline)
     for (const { value, path, maybe } of pathFields(file, isOkf03(context))) {
       const result = resolveField(file, value, paths.all)
-      if (result === "ok") continue
+      if (result === "ok" || allowed(value)) continue
       // OKF 0.3 resolves a bare path from the concept's folder; one written
       // from the tree's root, as 0.2's examples did, needs its leading `/`.
       // Only a file there shows that what may be a descriptor is a path: a

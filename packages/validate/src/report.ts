@@ -1,5 +1,5 @@
 import { ruleUrl } from "./docs.js"
-import type { Finding, ValidationResult } from "./types.js"
+import type { AdjustedRule, Finding, ValidationResult } from "./types.js"
 
 /** Version of the {@link ValidationReport} document; bumped on breaking changes
  * (new fields are not breaking: consumers ignore what they don't know). */
@@ -24,6 +24,9 @@ export interface ValidationReport {
     concepts: number
     files: number
   }
+  /** The rules the tree's settings turn off, lower, raise, or give options,
+   * by ID. */
+  adjusted: AdjustedRule[]
   findings: ReportFinding[]
 }
 
@@ -36,12 +39,13 @@ export function toReport(
   result: ValidationResult,
   context: { tool: { name: string; version: string }; path: string },
 ): ValidationReport {
-  const { findings, errors, warnings, infos, concepts, files, ok } = result
+  const { findings, errors, warnings, infos, concepts, files, adjusted, ok } = result
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
     tool: { name: context.tool.name, version: context.tool.version },
     path: context.path,
     summary: { ok, errors, warnings, infos, concepts, files },
+    adjusted,
     findings: findings.map((finding) => ({ ...finding, docs: ruleUrl(finding.ruleId) })),
   }
 }

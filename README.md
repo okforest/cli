@@ -193,6 +193,30 @@ ignore:
   - drafts/
 ```
 
+## Changing the rules
+
+A tree can turn a rule off, change its severity, or, for `okf/broken-link`,
+allow links that are broken on purpose, such as those to source code beside
+the tree. `rules:` in `.okforest/settings.yaml` applies wherever the tree is
+validated:
+
+```yaml
+rules:
+  okforest/similar-tag: off
+  okforest/placeholder: error # off, info, warning, or error
+  okf/broken-link:
+    severity: warning
+    allow: # globs, matched against links as they're written
+      - "../../apps/**"
+```
+
+What OKF requires (the `okf/` rules that are errors) is always an error, and
+`okforest/settings` and `okforest/settings-keys`, which find mistakes in this
+file, can't be off. `okforest validate` ends with how many rules the tree
+relaxes, and `--format json` lists every rule it changes in `adjusted`.
+
+## Settings
+
 Every setting in `.okforest/settings.yaml` is optional, and each is described in
 [Settings](https://www.okforest.ai/docs/settings/). For completion and checks
 while you edit the file, it can start with a

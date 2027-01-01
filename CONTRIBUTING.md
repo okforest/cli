@@ -43,7 +43,9 @@ fetches the pinned pnpm and Node versions automatically (`packageManager` and
    each file in `checkFile` and the tree's paths and settings in `checkTree`,
    never the whole parsed tree, so the rule also runs on trees read a file at
    a time (`treeChecker`; `tree-checker.test.ts` runs every fixture both ways).
-2. Register it in `src/rules/index.ts`.
+2. Register it in `src/rules/index.ts`, and list it under `rules` in
+   `packages/validate/schemas/settings.schema.json` (a test fails until it
+   matches the rule).
 3. Add a failing tree at `fixtures/rules/<rule id>/` and run
    `pnpm test -- -u` to record its snapshot; review the snapshot.
 4. Unit-test any branches the fixture doesn't reach.
