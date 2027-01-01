@@ -589,6 +589,12 @@ describe("usableSchemas", () => {
         },
       },
     })
+    const itemsTuple = schema(".okforest/types/m-items-tuple.schema.json", {
+      title: "M",
+      properties: {
+        pair: { items: [{ type: "string" }, { pattern: "[" }] },
+      },
+    })
     // A property named `pattern`, and data keywords holding `pattern` keys,
     // are not JSON Schema `pattern` keywords.
     const safeData = schema(".okforest/types/z-safe.schema.json", {
@@ -618,6 +624,7 @@ describe("usableSchemas", () => {
       overBudget,
       edgeBomb,
       workOverBudget,
+      itemsTuple,
       safeData,
     ])
     expect([...usable.keys()]).toEqual(["Z"])
@@ -713,6 +720,13 @@ describe("usableSchemas", () => {
         line: 22,
         column: 11,
         message: "This schema's patterns together expand to more than 100,000 steps.",
+      },
+      {
+        file: itemsTuple.path,
+        path: ["properties", "pair", "items", 1, "pattern"],
+        line: 10,
+        column: 11,
+        message: expect.stringMatching(/^Pattern `\[` isn't a valid regular expression: /),
       },
     ])
   })

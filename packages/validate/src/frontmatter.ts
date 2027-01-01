@@ -130,55 +130,47 @@ export function usableSchemas(types: readonly TypeSchema[]): UsableSchemas {
       continue
     }
     let badPattern: { path: KeyPath; message: string } | undefined
-    try {
-      const seenPatterns = new Set<string>()
-      let totalStates = 0
-      let totalWork = 0
-      for (const { pattern, getPath } of patternsIn(data)) {
-        if (typeof pattern !== "string") {
-          badPattern = {
-            path: getPath(),
-            message: `\`pattern\` must be a string (got ${describeType(pattern)}).`,
-          }
-          break
+    const seenPatterns = new Set<string>()
+    let totalStates = 0
+    let totalWork = 0
+    for (const { pattern, getPath } of patternsIn(data)) {
+      if (typeof pattern !== "string") {
+        badPattern = {
+          path: getPath(),
+          message: `\`pattern\` must be a string (got ${describeType(pattern)}).`,
         }
-        if (seenPatterns.has(pattern)) continue
-        try {
-          const compiled = linearRegExp(pattern)
-          totalStates += compiled.states
-          totalWork += compiled.work
-          if (totalStates > MAX_SCHEMA_STATES) {
-            badPattern = {
-              path: getPath(),
-              message: `This schema's patterns together expand to more than ${MAX_SCHEMA_STATES.toLocaleString("en-US")} states.`,
-            }
-            break
-          }
-          if (totalWork > MAX_SCHEMA_WORK) {
-            badPattern = {
-              path: getPath(),
-              message: `This schema's patterns together expand to more than ${MAX_SCHEMA_WORK.toLocaleString("en-US")} steps.`,
-            }
-            break
-          }
-          seenPatterns.add(pattern)
-        } catch (cause) {
-          badPattern = {
-            path: getPath(),
-            message:
-              cause instanceof UnsupportedPatternError
-                ? `Pattern ${show(pattern)} can't be checked in linear time: ${cause.message}.`
-                : `Pattern ${show(pattern)} isn't a valid regular expression: ${(cause as Error).message.split("\n")[0]}`,
-          }
-          break
-        }
+        break
       }
-    } catch {
-      problem(
-        [],
-        "This schema is too deep to check: its values nest, or its `$ref`s lead to one another, thousands deep.",
-      )
-      continue
+      if (seenPatterns.has(pattern)) continue
+      try {
+        const compiled = linearRegExp(pattern)
+        totalStates += compiled.states
+        totalWork += compiled.work
+        if (totalStates > MAX_SCHEMA_STATES) {
+          badPattern = {
+            path: getPath(),
+            message: `This schema's patterns together expand to more than ${MAX_SCHEMA_STATES.toLocaleString("en-US")} states.`,
+          }
+          break
+        }
+        if (totalWork > MAX_SCHEMA_WORK) {
+          badPattern = {
+            path: getPath(),
+            message: `This schema's patterns together expand to more than ${MAX_SCHEMA_WORK.toLocaleString("en-US")} steps.`,
+          }
+          break
+        }
+        seenPatterns.add(pattern)
+      } catch (cause) {
+        badPattern = {
+          path: getPath(),
+          message:
+            cause instanceof UnsupportedPatternError
+              ? `Pattern ${show(pattern)} can't be checked in linear time: ${cause.message}.`
+              : `Pattern ${show(pattern)} isn't a valid regular expression: ${(cause as Error).message.split("\n")[0]}`,
+        }
+        break
+      }
     }
     if (badPattern) {
       problem(badPattern.path, badPattern.message)
@@ -231,9 +223,9 @@ const SCHEMA_ARRAYS = new Set(["allOf", "anyOf", "oneOf", "prefixItems"])
 /** Every `pattern` and `patternProperties` key in schema positions (including
  * targets of local `$ref`s), skipping data keywords (`const`, `enum`,
  * `default`, `examples`) and not confusing a property named `pattern` with
- * the keyword. Walks the schema's own structure first so targets in `$defs`
- * keep their real paths before `$ref`s into custom containers are followed;
- * paths for deferred targets are indexed in a single O(N) pass on demand. */
+ * the keyword. Walks iteratively so deep schemas never overflow the stack, and
+ * reconstructs JSON key paths lazily via a single O(N) parent index only when
+ * a problem is reported. */
 function patternsIn(root: Record<string, unknown>): { pattern: unknown; getPath: () => KeyPath }[] {
   const found: { pattern: unknown; getPath: () => KeyPath }[] = []
   const visited = new Set<unknown>()
@@ -243,65 +235,53 @@ function patternsIn(root: Record<string, unknown>): { pattern: unknown; getPath:
   const pathFor = (target: object, suffix: KeyPath): KeyPath => {
     if (!parents) parents = indexParents(root)
     const parts: (string | number)[] = []
-    let cur: object | undefined = target
-    while (cur && cur !== root) {
-      const link = parents.get(cur)
-      if (!link) break
+    for (let link = parents.get(target); link; link = parents.get(link.parent)) {
       parts.push(link.key)
-      cur = link.parent
     }
     parts.reverse()
     return [...parts, ...suffix]
   }
 
-  const walk = (node: unknown, path: KeyPath | undefined): void => {
-    if (!isRecord(node) || visited.has(node)) return
-    visited.add(node)
-    if (Object.hasOwn(node, "pattern") && node.pattern !== undefined) {
-      found.push({
-        pattern: node.pattern,
-        getPath: path ? () => [...path, "pattern"] : () => pathFor(node, ["pattern"]),
-      })
-    }
-    if (isRecord(node.patternProperties)) {
-      for (const [pattern, sub] of Object.entries(node.patternProperties)) {
-        found.push({
-          pattern,
-          getPath: path
-            ? () => [...path, "patternProperties", pattern]
-            : () => pathFor(node, ["patternProperties", pattern]),
-        })
-        walk(sub, path ? [...path, "patternProperties", pattern] : undefined)
+  const visit = (start: unknown): void => {
+    const queue: unknown[] = [start]
+    for (let qi = 0; qi < queue.length; qi++) {
+      const node = queue[qi]
+      if (!isRecord(node) || visited.has(node)) continue
+      visited.add(node)
+      if (Object.hasOwn(node, "pattern") && node.pattern !== undefined) {
+        found.push({ pattern: node.pattern, getPath: () => pathFor(node, ["pattern"]) })
       }
-    }
-    for (const [key, item] of Object.entries(node)) {
-      if (key === "$ref" && typeof item === "string") {
-        refs.push(item)
-      } else if (SCHEMA_MAPS.has(key) && isRecord(item)) {
-        for (const [name, sub] of Object.entries(item)) {
-          walk(sub, path ? [...path, key, name] : undefined)
+      if (isRecord(node.patternProperties)) {
+        for (const [pattern, sub] of Object.entries(node.patternProperties)) {
+          found.push({
+            pattern,
+            getPath: () => pathFor(node, ["patternProperties", pattern]),
+          })
+          queue.push(sub)
         }
-      } else if (SCHEMA_ARRAYS.has(key) && Array.isArray(item)) {
-        for (let i = 0; i < item.length; i++) {
-          walk(item[i], path ? [...path, key, i] : undefined)
-        }
-      } else if (SUBSCHEMAS.has(key)) {
-        if (key === "items" && Array.isArray(item)) {
-          for (let i = 0; i < item.length; i++) {
-            walk(item[i], path ? [...path, key, i] : undefined)
+      }
+      for (const [key, item] of Object.entries(node)) {
+        if (key === "$ref" && typeof item === "string") {
+          refs.push(item)
+        } else if (SCHEMA_MAPS.has(key) && isRecord(item)) {
+          for (const sub of Object.values(item)) queue.push(sub)
+        } else if (SCHEMA_ARRAYS.has(key) && Array.isArray(item)) {
+          for (const sub of item) queue.push(sub)
+        } else if (SUBSCHEMAS.has(key)) {
+          if (key === "items" && Array.isArray(item)) {
+            for (const sub of item) queue.push(sub)
+          } else {
+            queue.push(item)
           }
-        } else {
-          walk(item, path ? [...path, key] : undefined)
         }
       }
     }
   }
-  walk(root, [])
+  visit(root)
   for (let i = 0; i < refs.length; i++) {
-    const ref = refs[i] as string
-    const target = follow(root, ref)
+    const target = follow(root, refs[i] as string)
     if (target !== NOWHERE && isRecord(target) && !visited.has(target)) {
-      walk(target, undefined)
+      visit(target)
     }
   }
   return found
@@ -370,7 +350,7 @@ export function schemaValidator(schema: Record<string, unknown>): Validator {
   // Memoize `(pattern, input)` results for the duration of a single `validate()`
   // call so repeating the same pattern (via `allOf` or `$ref`) runs it once,
   // while never retaining checked strings across calls.
-  let memo: Map<LinearRegExp, Map<string, boolean>> | undefined
+  let memo = new Map<LinearRegExp, Map<string, boolean>>()
   const validator = new Validator(schema, {
     draft,
     shortCircuit: false,
@@ -398,7 +378,6 @@ export function schemaValidator(schema: Record<string, unknown>): Validator {
       const run = matcher
       return {
         test(input: string): boolean {
-          if (!memo) return run.test(input)
           let byInput = memo.get(run)
           if (!byInput) {
             byInput = new Map()
@@ -416,12 +395,11 @@ export function schemaValidator(schema: Record<string, unknown>): Validator {
   })
   const validate = validator.validate.bind(validator)
   validator.validate = (instance) => {
-    const previous = memo
-    memo = previous ?? new Map()
+    memo = new Map()
     try {
       return validate(instance)
     } finally {
-      memo = previous
+      memo = new Map()
     }
   }
   validators.set(schema, validator)

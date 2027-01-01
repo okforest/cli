@@ -36,7 +36,7 @@ describe("linearRegExp", () => {
       ["^\\p{Script=Latin}+$", "東京", false],
       ["^(\\d{4})-(\\d{2})-(\\d{2})$", "2026-06-30", true],
       ["^([a-zA-Z0-9_-]+\\.)*[a-zA-Z0-9_-]+$", "a.b.acme-1.example", true],
-      ["^\\x41\\u0042\\u{1F600}\\0$", "AB😀\0", true],
+      ["^\\x41\\u0042\\u{1F600}\\cA\\0$", "AB😀\x01\0", true],
       ["\\ud83d\\ude00", "😀", true],
       ["^a.b$", "a\rb", false],
       ["^\\s+$", "\u00a0", true],
