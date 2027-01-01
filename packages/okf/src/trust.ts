@@ -35,9 +35,10 @@ export function parseTimestamp(value: unknown): number | undefined {
   const match = TIMESTAMP.exec(value.trim())
   if (!match) return undefined
   const part = (group: number) => Number(match[group] ?? 0)
-  const date = Date.UTC(part(1), part(2) - 1, part(3))
-  const check = new Date(date)
-  if (check.getUTCMonth() !== part(2) - 1 || check.getUTCDate() !== part(3)) return undefined
+  // Not Date.UTC, which takes the years 0 to 99 as 1900 to 1999.
+  const day = new Date(0)
+  day.setUTCFullYear(part(1), part(2) - 1, part(3))
+  if (day.getUTCMonth() !== part(2) - 1 || day.getUTCDate() !== part(3)) return undefined
   const [hour, minute, second] = [part(4), part(5), part(6)]
   // A leap second, `23:59:60`, is the start of the next minute.
   if (hour > 23 || minute > 59 || second > 60) return undefined
@@ -45,7 +46,7 @@ export function parseTimestamp(value: unknown): number | undefined {
   if (offsetHour > 23 || offsetMinute > 59) return undefined
   const offset = (offsetHour * 60 + offsetMinute) * (match[8] === "-" ? -1 : 1)
   const milliseconds = Number((match[7] ?? "").slice(0, 3).padEnd(3, "0"))
-  return date + ((hour * 60 + minute - offset) * 60 + second) * 1000 + milliseconds
+  return day.getTime() + ((hour * 60 + minute - offset) * 60 + second) * 1000 + milliseconds
 }
 
 /**

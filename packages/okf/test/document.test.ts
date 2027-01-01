@@ -67,7 +67,7 @@ describe("frontmatter", () => {
   })
 
   it("accepts trailing spaces on delimiters, a BOM, and CRLF line endings", () => {
-    const file = read("﻿--- \r\ntype: Metric\r\n---\t\r\nBody [x](b.md)\r\n")
+    const file = read("\uFEFF--- \r\ntype: Metric\r\n---\t\r\nBody [x](b.md)\r\n")
     expect(file.frontmatter).toEqual({ type: "Metric" })
     expect(file.text.startsWith("---")).toBe(true)
     expect(file.links[0]).toMatchObject({ line: 4, column: 6 })
@@ -179,6 +179,6 @@ describe("body", () => {
 
 describe("normalizeText", () => {
   it("removes a BOM and normalizes CR and CRLF", () => {
-    expect(normalizeText("﻿a\r\nb\rc\n")).toBe("a\nb\nc\n")
+    expect(normalizeText("\uFEFFa\r\nb\rc\n")).toBe("a\nb\nc\n")
   })
 })

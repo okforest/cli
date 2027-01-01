@@ -23,7 +23,7 @@ export function isDatetime(value: unknown): value is string {
   )
 }
 
-/** Whether a date-time is written in full, as RFC 3339 and so OKF 0.3 (§5)
+/** Whether a date-time {@link isDatetime} accepts is written in full, as RFC 3339 and so OKF 0.3 (§5)
  * require: with its seconds, and a colon in its offset. */
 export function isFullDatetime(value: string): boolean {
   return /:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/.test(value)

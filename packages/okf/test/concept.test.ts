@@ -182,6 +182,8 @@ describe("trust and lifecycle helpers", () => {
     expect(parseTimestamp("2026-06-30T14:00Z")).toBe(Date.UTC(2026, 5, 30, 14))
     expect(parseTimestamp("2026-06-30T14:00:00-0530")).toBe(Date.UTC(2026, 5, 30, 19, 30))
     expect(parseTimestamp("2026-06-30T14:00:00.1239Z")).toBe(Date.UTC(2026, 5, 30, 14, 0, 0, 123))
+    expect(parseTimestamp("0050-06-15T12:00:00Z")).toBe(Date.parse("0050-06-15T12:00:00Z"))
+    expect(parseTimestamp("0000-02-29")).toBe(Date.parse("0000-02-29T00:00:00Z"))
     expect(parseTimestamp("2016-12-31T23:59:60Z")).toBe(Date.UTC(2017, 0, 1))
     for (const bad of [
       "2026-06-30T24:00:00Z",

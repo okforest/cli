@@ -268,6 +268,8 @@ describe("okforest new", () => {
     expect(await read("q1 (draft)/index.md")).toBe(
       "# Q1 (draft)\n\n* [A B \\\\](50%25%20[a]%20%231.md) - One. # Two\n",
     )
+    await run(["new", "Note", "___/c.md"], { cwd: work })
+    expect(await read("___/index.md")).toBe("# ___\n\n* [c](c.md)\n")
     await run(["new", "Note", "b.md", "--title", " \n"], { cwd: work })
     expect(await read("index.md")).toMatch(/\* \[b\]\(b\.md\)\n$/)
   })
