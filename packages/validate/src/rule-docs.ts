@@ -934,8 +934,8 @@ The churn rate is the customers who cancel in a year, divided by the customers a
   },
 
   "okforest/human-actor": {
-    title: "`human:` is for one person",
-    why: `OKF writes a person as \`human:<id>\` and a group as \`team:<id>\` ([§7](${SPEC}#7-actor-convention)), and only a person's check makes a concept human-reviewed ([§5.3](${SPEC}#53-trust-tiers)): a team's name doesn't say who did the check, so it counts as machine-confirmed. A group written as \`human:\` claims a review that nobody has put their name to. This rule guesses from the name: one that ends in a word such as \`team\`, \`group\`, or \`committee\`, or starts with \`team\` without ending in a role (\`human:team-lead\` is fine). If a person's name sets it off, turn it off under \`rules\` in the tree's [settings](${SITE}/docs/settings/#rules).`,
+    title: "human: is for one person",
+    why: `OKF writes a person as \`human:<id>\` and a group as \`team:<id>\` ([§7](${SPEC}#7-actor-convention)), and only a person's check makes a concept human-reviewed ([§5.3](${SPEC}#53-trust-tiers)): a team's name doesn't say who did the check, so it counts as machine-confirmed. A group written as \`human:\` claims a review that nobody has put their name to. This rule checks each \`human:\` actor (\`generated.by\`, \`verified[].by\`, and a source's \`author\`), and guesses from the name: one that ends in a word such as \`team\`, \`group\`, or \`committee\`, or starts with \`team\` without ending in a role (\`human:team-lead\` is fine). If a person's name sets it off, turn it off under \`rules\` in the tree's [settings](${SITE}/docs/settings/#rules).`,
     example: {
       file: "churn.md",
       fails: churn("verified: { by: human:finance-team, at: 2026-09-01T00:00:00Z }\n"),

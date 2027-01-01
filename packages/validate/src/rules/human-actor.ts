@@ -9,14 +9,21 @@ const GROUP = /^(?:team|group|panel|committee|department|dept|squad)s?$/
 /** What a person's role on a team ends in: `team-lead`. */
 const ROLE = /^(?:lead|leader|manager|member|head)$/
 
-/** Whether an actor's ID reads as a group's name: `finance-team`, or
- * `team-finance`. What follows an `@` is where it is, not what it's called. */
+/** The name in an actor's ID: `jane` in `jane+okf@acme.example`, an address,
+ * and in `@jane`, a handle. */
+function nameIn(id: string): string {
+  const [name = "", domain] = id.replace(/^@/, "").split("@")
+  return domain === undefined ? name : (name.split("+")[0] as string)
+}
+
+/** Whether an actor's ID reads as a group's name: `finance-team`, `ITTeam`, or
+ * `team-finance`. */
 function looksLikeGroup(id: string): boolean {
-  const words = id
-    .replace(/@.*$/, "")
-    .replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2")
+  const words = nameIn(id)
+    .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2")
+    .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, "$1 $2")
     .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean)
   const last = words.at(-1) ?? ""
   return GROUP.test(last) || (words[0] === "team" && !ROLE.test(last))
@@ -37,7 +44,7 @@ export const humanActor: Rule = {
       if (!looksLikeGroup(id)) continue
       problem(
         path,
-        `${show(value)} looks like a group, but \`human:\` is for one person. Name the person, or use ${show(`team:${id}`)}.${
+        `${show(value)} looks like a group, but \`human:\` is for one person. Name the person, or use ${show(`team:${id.replace(/^team[-_.](?=.)/i, "")}`)}.${
           path[0] === "verified" ? " A `team:` check counts as machine-confirmed." : ""
         }`,
       )
