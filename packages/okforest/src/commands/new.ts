@@ -46,15 +46,20 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
   if (type.trim() === "") throw new UsageError("The type can't be blank.")
   const root = values.root ?? "."
   const path = posix.normalize(file.replaceAll("\\", "/")).replace(/^\.\//, "")
-  if (!path.endsWith(".md") || path.startsWith("../") || posix.isAbsolute(path)) {
+  // `C:/notes.md` is a path in the tree to posix, and on another drive to Windows.
+  const drive = [file, path].some((written) => /^[a-z]:/i.test(written))
+  const outside = drive || path.startsWith("../") || posix.isAbsolute(path)
+  if (!path.endsWith(".md") || outside) {
     throw new UsageError(`${file} isn't a markdown file in the tree: give a path ending in .md.`)
   }
   const name = posix.basename(path)
   if (name === "index.md" || name === "log.md") {
     throw new UsageError(`${name} is OKF's, not a concept: give another name.`)
   }
-  if (path.split("/").some((segment) => segment === ".okforest" || segment === ".git")) {
-    throw new UsageError(`${file} is in a folder OKF leaves out of the tree.`)
+  if (path.split("/").some((segment) => segment.startsWith("."))) {
+    throw new UsageError(
+      `OKF leaves files and folders whose names start with a dot out of the tree: ${file} wouldn't be a concept.`,
+    )
   }
 
   const tree = await loadTree(root, io)

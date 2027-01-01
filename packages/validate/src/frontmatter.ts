@@ -100,7 +100,16 @@ export function usableSchemas(types: readonly TypeSchema[]): UsableSchemas {
       continue
     }
     firstPath.set(schema.name, schema.path)
-    const dangling = refsIn(data).find(({ ref }) => follow(data, ref) === NOWHERE)
+    let dangling: { ref: string; path: KeyPath } | undefined
+    try {
+      dangling = refsIn(data).find(({ ref }) => follow(data, ref) === NOWHERE)
+    } catch {
+      problem(
+        [],
+        "This schema is too deep to check: its values nest, or its `$ref`s lead to one another, thousands deep.",
+      )
+      continue
+    }
     if (dangling) {
       problem(
         dangling.path,
@@ -180,9 +189,8 @@ export function checkFrontmatter(
   const instance = Object.fromEntries(
     Object.entries(frontmatter).filter(([key]) => !OKF_FIELDS.includes(key) || named.has(key)),
   )
-  let units: OutputUnit[]
   try {
-    units = schemaValidator(schema).validate(instance).errors
+    return findingsOf(schemaValidator(schema).validate(instance).errors, schema, frontmatter, type)
   } catch (cause) {
     return [
       {
@@ -191,9 +199,22 @@ export function checkFrontmatter(
       },
     ]
   }
+}
+
+function findingsOf(
+  units: readonly OutputUnit[],
+  schema: Record<string, unknown>,
+  frontmatter: Record<string, unknown>,
+  type: string,
+): FrontmatterFinding[] {
   return leaves(units).map((unit) => {
     const at = keyPath(unit.instanceLocation)
-    const message = explain(unit, at, pointTo(frontmatter, unit.instanceLocation), type, schema)
+    // By its keys alone: a `$ref` in frontmatter is a key like any other.
+    const value = at.reduce<unknown>(
+      (held, key) => (held as Record<string | number, unknown> | undefined)?.[key],
+      frontmatter,
+    )
+    const message = explain(unit, at, value, type, schema)
     if (unit.keyword === "required") {
       return { path: [...at, propertyOf(unit.error)], message, missing: true }
     }
@@ -206,23 +227,45 @@ export function checkFrontmatter(
 
 export const NOWHERE = Symbol("nowhere")
 
+/** What each JSON Pointer in a schema's `$ref`s leads to, found once. One
+ * still being followed leads nowhere: coming back to it is a cycle. */
+const targets = new WeakMap<Record<string, unknown>, Map<string, unknown>>()
+
+/** What each `$anchor` in a schema names: the first, where two are the same. */
+const anchors = new WeakMap<Record<string, unknown>, Map<string, unknown>>()
+
 /** What a `$ref` leads to in the schema: a JSON Pointer (`#/...`), or an
- * `$anchor` it declares (`#name`); {@link NOWHERE} for anything else. */
+ * `$anchor` it declares (`#name`); {@link NOWHERE} for anything else. What it
+ * finds is kept, so the schema mustn't change afterwards. */
 export function follow(schema: Record<string, unknown>, ref: string): unknown {
   if (!ref.startsWith("#")) return NOWHERE
-  if (ref === "#" || ref.startsWith("#/")) return pointTo(schema, ref)
-  const anchored = (value: unknown): unknown => {
-    if (Array.isArray(value))
-      return value.map(anchored).find((found) => found !== NOWHERE) ?? NOWHERE
-    if (!isRecord(value)) return NOWHERE
-    if (value.$anchor === ref.slice(1)) return value
-    return (
-      Object.values(value)
-        .map(anchored)
-        .find((found) => found !== NOWHERE) ?? NOWHERE
-    )
+  if (ref !== "#" && !ref.startsWith("#/")) {
+    const named = anchors.get(schema) ?? anchorsIn(schema)
+    anchors.set(schema, named)
+    return named.has(ref.slice(1)) ? named.get(ref.slice(1)) : NOWHERE
   }
-  return anchored(schema)
+  const found = targets.get(schema) ?? new Map<string, unknown>()
+  targets.set(schema, found)
+  if (!found.has(ref)) {
+    found.set(ref, NOWHERE)
+    try {
+      found.set(ref, pointTo(schema, ref))
+    } catch (cause) {
+      found.delete(ref)
+      throw cause
+    }
+  }
+  return found.get(ref)
+}
+
+function anchorsIn(value: unknown, named = new Map<string, unknown>()): Map<string, unknown> {
+  if (isRecord(value) && typeof value.$anchor === "string" && !named.has(value.$anchor)) {
+    named.set(value.$anchor, value)
+  }
+  if (typeof value === "object" && value !== null) {
+    for (const item of Object.values(value)) anchorsIn(item, named)
+  }
+  return named
 }
 
 /** The value a JSON Pointer names in the schema, following `$ref`s on the
@@ -235,7 +278,7 @@ function pointTo(schema: Record<string, unknown>, pointer: string): unknown {
     const key = unescapeSegment(raw)
     if (Array.isArray(value) && /^\d+$/.test(key) && Number(key) < value.length)
       value = value[Number(key)]
-    else if (isRecord(value) && key in value) value = value[key]
+    else if (isRecord(value) && Object.hasOwn(value, key)) value = value[key]
     else return NOWHERE
     if (key === "$ref" && typeof value === "string") value = follow(schema, value)
   }

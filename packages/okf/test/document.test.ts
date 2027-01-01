@@ -44,6 +44,61 @@ describe("frontmatter", () => {
     expect(file.frontmatterError).toMatchObject({ line: 3 })
   })
 
+  it("reports an alias with no anchor where it's written, as text that starts with *", () => {
+    const file = read("---\ntype: &t Note\nkind: *t\ntitle: *Important*\n---\nBody\n")
+    expect(file.frontmatter).toBeUndefined()
+    expect(file.frontmatterError).toEqual({
+      message:
+        "Invalid YAML: `*Important*` is an alias for `&Important*`, which isn't set before it. If it's text, put it in quotes.",
+      line: 4,
+      column: 8,
+    })
+    expect(file.locate(["title"])).toEqual({ line: 4, column: 1 })
+  })
+
+  it("reports aliases that would fill the memory, in front matter, settings, or a schema", () => {
+    const bomb = ["a: &a [x,x,x,x,x,x,x,x,x]"]
+    for (const [i, key] of [..."bcdef"].entries()) {
+      bomb.push(`${key}: &${key} [${Array(9).fill(`*${"abcde"[i]}`).join(",")}]`)
+    }
+    const text = bomb.join("\n")
+    const tooMany = "Too many aliases (`*name`): write their values out."
+    const tree = parseTree([
+      { path: "a.md", text: `---\n${text}\n---\n` },
+      { path: ".okforest/settings.yaml", text },
+      { path: ".okforest/types/note.schema.json", text },
+      { path: ".okforest/types/note.template.md", text: `---\n${text}\n---\n` },
+    ])
+    expect(tree.concepts[0]?.frontmatterError).toEqual({
+      message: `Invalid YAML: ${tooMany}`,
+      line: 2,
+      column: 1,
+    })
+    expect(tree.settings?.error).toEqual({ message: tooMany, line: 1, column: 1 })
+    expect(tree.types[0]?.error?.message).toMatch(/^Not valid JSON/)
+    expect(tree.templates[0]?.frontmatterError?.message).toContain(tooMany)
+  })
+
+  it("reads a mapping that can't be written as text, where text belongs", () => {
+    for (const value of ["{toString: 1, valueOf: 2}", "[{toString: 1, valueOf: 2}]"]) {
+      const tree = parseTree([
+        { path: "a.md", text: `---\ntype: Note\nstatus: ${value}\nstale_after: ${value}\n---\n` },
+      ])
+      const shown = value.startsWith("[") ? "[...]" : "{...}"
+      expect(tree.concepts[0]).toMatchObject({
+        status: "unrecognized",
+        statusValue: shown,
+        staleAfter: shown,
+      })
+      expect(tree.concepts[0]?.isStale()).toBe(true)
+    }
+  })
+
+  it("reads markdown nested however deep", () => {
+    const file = read(`${">".repeat(10_000)} [a](b.md)\n`)
+    expect(file.links).toMatchObject([{ target: "b.md" }])
+  })
+
   it("requires a mapping", () => {
     expect(read("---\n- a\n- b\n---\n").frontmatterError?.message).toMatch(/mapping/)
   })

@@ -111,9 +111,13 @@ export const similarTag: Rule = {
     if (file.kind !== "concept" || file.tags.length === 0) return
     const uses = await usesOf(context, "tag")
     const raw = file.frontmatter?.tags
+    const indexes = new Map<unknown, number>()
+    if (Array.isArray(raw)) {
+      for (const [i, tag] of raw.entries()) if (!indexes.has(tag)) indexes.set(tag, i)
+    }
     for (const tag of new Set(file.tags)) {
-      const index = Array.isArray(raw) ? raw.indexOf(tag) : -1
-      const path: KeyPath = index === -1 ? ["tags"] : ["tags", index]
+      const index = indexes.get(tag)
+      const path: KeyPath = index === undefined ? ["tags"] : ["tags", index]
       record(uses, tag, { file: file.path, ...at(file, path) })
     }
   },

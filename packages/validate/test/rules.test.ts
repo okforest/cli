@@ -1,4 +1,5 @@
 import { parseTree } from "@okforest/okf"
+import { validate } from "../src/index.js"
 import { concept, lines, NOW, only, validateFiles } from "./helpers.js"
 
 // Branches the per-rule fixtures don't reach. Each test names the rule it covers.
@@ -705,6 +706,15 @@ describe("okforest/human-actor", () => {
   })
 })
 
+describe("okf/status", () => {
+  it("reports a mapping that can't be written as text", async () => {
+    const files = { "a.md": concept("status: {toString: 1, valueOf: 2}") }
+    expect(await only("okf/status", files)).toEqual([
+      expect.stringContaining('got `{"toString":1,"valueOf":2}`'),
+    ])
+  })
+})
+
 describe("okforest/placeholder", () => {
   it("reports positions inside multi-line text and template links", async () => {
     expect(
@@ -720,6 +730,47 @@ describe("okforest/placeholder", () => {
       "a.md:8:35 warning okforest/placeholder Link to a placeholder or example path `%7B%7Bimg%7D%7D`.",
       "a.md:12:1 warning okforest/placeholder Unrendered placeholder `<placeholder/>`.",
     ])
+  })
+
+  it("reads a tag's spaces, attributes, and closing slash", async () => {
+    const tags = ["<name>", "<name >", "<name/>", "<name  />", "<your name>", "<your  name />"]
+    const body = [...tags, '<name a="b">', "<br  />", "</name>"].join("\n\n")
+    const findings = await only("okforest/placeholder", { "a.md": concept("", body) })
+    expect(findings.map((f) => /placeholder `(.*)`/.exec(f)?.[1])).toEqual(tags)
+  })
+
+  it("says where each placeholder is, along a line and down the lines", async () => {
+    const body = "{{a}} {{b}}\nx {{c}} {{d}}\n\n  {{e}}\n{{f}} [TODO]"
+    const findings = await only("okforest/placeholder", { "a.md": concept("", body) })
+    expect(findings.map((f) => f.split(" ")[0])).toEqual([
+      "a.md:7:1",
+      "a.md:7:7",
+      "a.md:8:3",
+      "a.md:8:9",
+      "a.md:10:3",
+      "a.md:11:1",
+      "a.md:11:7",
+    ])
+  })
+
+  it("finds a placeholder inside one that never closes", async () => {
+    const body = `\${a $5 \${b} [TODO: see [TODO: c]`
+    const findings = await only("okforest/placeholder", { "a.md": concept("", body) })
+    expect(findings.map((f) => /placeholder `(.*)`/.exec(f)?.[1])).toEqual([`\${b}`, "[TODO: c]"])
+  })
+
+  // Each took seconds: a tag's spaces could be split three
+  // ways, and every opening read to the end of the line.
+  it.each([
+    ["a tag's spaces", `<div${" ".repeat(3000)}=>`],
+    ["unclosed braces", "${".repeat(100_000)],
+    ["unclosed [TODO", "[TODO ".repeat(40_000)],
+    ["placeholders on thousands of lines", "{{a}}\n".repeat(20_000)],
+  ])("takes no time over %s", async (_, body) => {
+    const tree = parseTree([{ path: "a.md", text: concept("", body) }])
+    const start = performance.now()
+    await validate(tree)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 
   it("checks index.md and log.md too", async () => {

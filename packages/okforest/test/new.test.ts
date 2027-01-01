@@ -237,7 +237,14 @@ describe("okforest new", () => {
     [["new", "Metric", "churn.txt"], "isn't a markdown file in the tree"],
     [["new", "Metric", "../churn.md"], "isn't a markdown file in the tree"],
     [["new", "Metric", "metrics/index.md"], "index.md is OKF's, not a concept"],
-    [["new", "Metric", ".okforest/types/x.md"], "in a folder OKF leaves out of the tree"],
+    [["new", "Metric", "C:/churn.md"], "isn't a markdown file in the tree"],
+    [["new", "Metric", "c:\\churn.md"], "isn't a markdown file in the tree"],
+    [["new", "Metric", "C:/../churn.md"], "isn't a markdown file in the tree"],
+    [["new", "Metric", "x/../C:churn.md"], "isn't a markdown file in the tree"],
+    [["new", "Metric", ".okforest/types/x.md"], "names start with a dot"],
+    [["new", "Metric", "metrics/.github/x.md"], "names start with a dot"],
+    [["new", "Metric", "metrics/.churn.md"], "names start with a dot"],
+    [["new", "Metric", ".md"], "names start with a dot"],
     [["new", "Metric", "metrics/index.md".replace("index", "existing")], "exists already"],
   ])("refuses %j", async (args, message) => {
     await metrics()

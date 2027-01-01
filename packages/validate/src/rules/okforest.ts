@@ -87,11 +87,17 @@ function notSlug(name: string, what: string): string {
   )
 }
 
+// Each stops where another of its kind opens, so a line of openings that never
+// close is read once, not once for each of them.
 const TEXT_PLACEHOLDERS: { pattern: RegExp; what: string }[] = [
   { pattern: /\{\{[^{}\n]*\}\}/g, what: "template placeholder" },
   { pattern: /\{%[^%\n]*%\}/g, what: "template tag" },
-  { pattern: /\$\{[^}\n]*\}/g, what: "template placeholder" },
-  { pattern: /\[(?:INSERT|TODO|TBD|PLACEHOLDER|YOUR)\b[^\]\n]*\]/g, what: "placeholder" },
+  { pattern: /\$\{(?:[^}$\n]|\$(?!\{))*\}/g, what: "template placeholder" },
+  {
+    pattern:
+      /\[(?:INSERT|TODO|TBD|PLACEHOLDER|YOUR)\b(?:[^\][\n]|\[(?!(?:INSERT|TODO|TBD|PLACEHOLDER|YOUR)\b))*\]/g,
+    what: "placeholder",
+  },
 ]
 
 // HTML elements a concept may legitimately use inline; any other `<word>`
@@ -107,7 +113,8 @@ const HTML_ELEMENTS = new Set(
     "track u ul var video wbr svg math center font tt strike big"
   ).split(" "),
 )
-const TAG = /^<([a-zA-Z][\w-]*)(?:\s+[^<>="']+)?\s*\/?>$/
+// One way to read each character: overlapping whitespace took seconds to fail.
+const TAG = /^<([a-zA-Z][\w-]*)(?:\s[^<>="']*)?\/?>$/
 
 /** Unrendered template placeholders and example paths in concept bodies,
  * which web crawlers follow as real links. Code is never checked. */
@@ -122,10 +129,11 @@ export const placeholder: Rule = {
       if (!start) return
       if (node.type === "text") {
         for (const { pattern, what } of TEXT_PLACEHOLDERS) {
+          const position = positionsIn(node.value, start)
           for (const match of node.value.matchAll(pattern)) {
             report({
               file: file.path,
-              ...offsetIn(node.value, match.index, start),
+              ...position(match.index),
               message: `Unrendered ${what} ${show(match[0])}.`,
             })
           }
@@ -162,10 +170,11 @@ export const wikilink: Rule = {
   checkFile(file, { report }) {
     visit(file.ast, (node) => {
       if (node.type !== "text" || !node.position) return
+      const position = positionsIn(node.value, node.position.start)
       for (const match of node.value.matchAll(/\[\[([^[\]\n]+)\]\]/g)) {
         report({
           file: file.path,
-          ...offsetIn(node.value, match.index, node.position.start),
+          ...position(match.index),
           message: `${show(match[0])} is a wikilink, not an OKF link: write \`[${match[1]}](${slugify(match[1] as string) || "concept"}.md)\` with the concept's path.`,
         })
       }
@@ -173,13 +182,21 @@ export const wikilink: Rule = {
   },
 }
 
-/** Line and column of `index` within a text node starting at `start`. */
-function offsetIn(value: string, index: number, start: { line: number; column: number }) {
-  const before = value.slice(0, index)
-  const newlines = before.split("\n").length - 1
-  return newlines === 0
-    ? { line: start.line, column: start.column + index }
-    : { line: start.line + newlines, column: index - before.lastIndexOf("\n") }
+/** Finds the line and column of indexes within a text node starting at
+ * `start`, given in order: it reads on from the last one's line, so a text
+ * with thousands of matches is read once. */
+function positionsIn(value: string, start: { line: number; column: number }) {
+  let line = start.line
+  let lineStart = 0
+  let newline = value.indexOf("\n")
+  return (index: number) => {
+    while (newline !== -1 && newline < index) {
+      line++
+      lineStart = newline + 1
+      newline = value.indexOf("\n", lineStart)
+    }
+    return { line, column: index - lineStart + (lineStart === 0 ? start.column : 1) }
+  }
 }
 
 /** Where Claude Code alone reads an agent's instructions. */
