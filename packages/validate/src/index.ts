@@ -1,5 +1,6 @@
 export { RULE_DOCS_URL, ruleUrl } from "./docs.js"
 export { draftTypeSchema } from "./draft.js"
+export { markExisting } from "./existing.js"
 export {
   checkFrontmatter,
   type FrontmatterFinding,

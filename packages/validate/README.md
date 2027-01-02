@@ -80,6 +80,23 @@ so other tools can produce and consume the same format. Each finding in it
 carries `docs`, the URL of its rule's page; `ruleUrl(ruleId)` gives the same
 URL (`https://www.okforest.ai/docs/rules/<rule id>/`).
 
+To fail a change only for what it brings, check the tree before and after it,
+and mark what was there already. Use the change's settings, type schemas, and
+templates for both, so that raising a rule doesn't make old findings new:
+
+```ts
+import { markExisting } from "@okforest/validate"
+
+const now = new Date()
+const before = await validate(parseTree(filesBefore), { now })
+const after = await validate(parseTree(filesAfter), { now })
+const findings = markExisting(after.findings, before.findings, renamed) // path now → path before
+const passes = !findings.some((f) => f.severity === "error" && !f.existing)
+```
+
+Findings match by file, rule, and message, never by line. In a report, one that
+was there already has `existing: true`; its counts still cover every finding.
+
 The full rule list is in the [OKForest CLI README](https://github.com/okforest/cli#rules).
 
 Part of the [OKForest CLI](https://github.com/okforest/cli) · Apache-2.0 · © Preneur LLC

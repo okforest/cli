@@ -13,6 +13,8 @@ export interface Finding {
   file: string
   line?: number
   column?: number
+  /** The tree had it before the change being checked (`markExisting`). */
+  existing?: true
 }
 
 /** What a rule passes to {@link CheckContext.report}. */
