@@ -126,8 +126,10 @@ export const indexEntries: Rule = {
     const items = topLevelItems(index)
     const prefix = index.directory === "" ? "" : `${index.directory}/`
     const own = new Set([`${prefix}index.md`, `${prefix}log.md`])
-    const contents = outline.markdown.some((path) => path.startsWith(prefix) && !own.has(path))
-    if (items.length === 0 && contents) {
+    if (
+      items.length === 0 &&
+      outline.markdown.some((path) => path.startsWith(prefix) && !own.has(path))
+    ) {
       report({
         file: index.path,
         line: index.bodyStartLine,

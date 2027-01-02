@@ -55,6 +55,9 @@ for (const path of outline.markdown) {
 }
 ```
 
+From disk, `readOutline(root)` in `@okforest/okf/node` does the first part:
+it lists the files and reads only the texts `outlineTree` needs.
+
 Read this way, a link's `concept` is the ID its target's path gives: under
 OKF 0.3 that file may turn out to be an `OtherMarkdown` once it's read, which
 `parseTree` accounts for and a reader going a file at a time has to.
