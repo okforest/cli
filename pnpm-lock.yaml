@@ -193,8 +193,8 @@ catalogs:
       specifier: ^3.2.0
       version: 3.2.0
     '@d2lang/d2':
-      specifier: ^0.5.1
-      version: 0.5.1
+      specifier: ^0.5.2
+      version: 0.5.2
     '@types/mdast':
       specifier: ^4.0.4
       version: 4.0.4
@@ -331,7 +331,7 @@ importers:
         version: 4.6.0(patch_hash=fe717b17aed9c6c85525c832db0c63190b322cd0bbaa8d2951684c76779320a5)
       '@d2lang/d2':
         specifier: 'catalog:'
-        version: 0.5.1
+        version: 0.5.2
       '@types/mdast':
         specifier: 'catalog:'
         version: 4.0.4
@@ -521,8 +521,8 @@ packages:
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
 
-  '@d2lang/d2@0.5.1':
-    resolution: {integrity: sha512-H+mwQ3J1nyFcWughe5KcqY4Hg8bP/p5koetyA/O6Xpwp0Vau0+8QHLt1KarZ5pgFvUlc6AFumqXeC7k1+UQNCQ==}
+  '@d2lang/d2@0.5.2':
+    resolution: {integrity: sha512-eSMz1UDy2tZ00eRmgUkCNlOZZW1P3xgCn5pgixsZ6L5B8G48tItvhcNFIOO2ypCdEXMeHReE2ZY8cEde9ZLWlA==}
     hasBin: true
 
   '@emnapi/core@2.0.0-beta.2':
@@ -2194,7 +2194,7 @@ snapshots:
       fast-wrap-ansi: 0.2.2
       sisteransi: 2.0.0
 
-  '@d2lang/d2@0.5.1': {}
+  '@d2lang/d2@0.5.2': {}
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:
