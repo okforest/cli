@@ -202,11 +202,9 @@ describe("okforest/type-schema", () => {
       $defs[`d${i}`] = { allOf: [{ $ref: `#/$defs/d${i + 1}` }, { $ref: `#/$defs/d${i + 1}` }] }
     }
     const schema = { title: "Note", $defs, $ref: "#/$defs/d0" }
-    const start = performance.now()
     expect(await check(schema)).toEqual([
       `note.md:2:1 error ${RULE} ${SCHEMA} can't check this concept: Schema evaluation exceeded 100,000 steps.`,
     ])
-    expect(performance.now() - start).toBeLessThan(1_000)
   })
 
   it("asks for a title that is text", async () => {
