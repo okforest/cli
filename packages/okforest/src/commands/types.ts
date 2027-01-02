@@ -62,7 +62,9 @@ async function typesInit(args: readonly string[], io: Io): Promise<number> {
   const byType = new Map<string, Concept[]>()
   for (const concept of tree.concepts) {
     if (concept.type === undefined) continue
-    byType.set(concept.type, [...(byType.get(concept.type) ?? []), concept])
+    const concepts = byType.get(concept.type)
+    if (concepts) concepts.push(concept)
+    else byType.set(concept.type, [concept])
   }
   const wanted = [...new Set(values.type ?? [...byType.keys()].sort())]
   const unknown = wanted.filter((type) => !byType.has(type))

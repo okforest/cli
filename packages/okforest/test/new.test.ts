@@ -49,6 +49,14 @@ describe("okforest new", () => {
     expect(stdout).toContain("2 rules relaxed in .okforest/settings.yaml (1 off, 1 lowered)")
   })
 
+  it("compares the page's type with those of the tree's other pages", async () => {
+    await metrics()
+    await write("metrics/a.md", "---\ntype: Scorecard\n---\n")
+    await write("metrics/b.md", "---\ntype: Scorecard\n---\n")
+    const { stdout } = await run(["new", "Scorecrad", "metrics/c.md", "--root", work])
+    expect(stdout).toContain("did you mean `Scorecard`?")
+  })
+
   it("starts the page from its type's template, as written, and lists it", async () => {
     await metrics()
     const { code, stdout } = await run(

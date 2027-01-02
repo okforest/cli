@@ -28,7 +28,9 @@ export function draftTypeSchema(
   for (const concept of concepts) {
     for (const [key, value] of Object.entries(concept.frontmatter ?? {})) {
       if (OKF_FIELDS.includes(key) || value === null) continue
-      values.set(key, [...(values.get(key) ?? []), value])
+      const held = values.get(key)
+      if (held) held.push(value)
+      else values.set(key, [value])
     }
   }
   const keys = [...values.keys()].sort()

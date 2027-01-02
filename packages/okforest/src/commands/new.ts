@@ -6,7 +6,7 @@ import { parseOptions } from "../args.js"
 import { indexEntry, oneLine } from "../index-entry.js"
 import { EXIT, type Io, UsageError } from "../io.js"
 import { BUNDLE } from "../starter.js"
-import { loadTree } from "../tree.js"
+import { loadOutline, loadTree } from "../tree.js"
 import { toText } from "./validate.js"
 
 const HELP = `Usage: okforest new <type> <file> [--title <title>] [--description <text>] [--root <path>]
@@ -62,7 +62,7 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
     )
   }
 
-  const tree = await loadTree(root, io)
+  const tree = await loadOutline(root, io)
   const target = resolve(io.cwd, root, path)
   if (await exists(target)) throw new UsageError(`${path} exists already.`)
   const isRoot =

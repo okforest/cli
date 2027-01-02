@@ -84,7 +84,9 @@ export const unusedType: Rule = {
     const unused = new Map<string, ReturnType<typeof typeFiles>>()
     for (const each of typeFiles(context)) {
       if (used.has(each.name)) continue
-      unused.set(each.name, [...(unused.get(each.name) ?? []), each])
+      const files = unused.get(each.name)
+      if (files) files.push(each)
+      else unused.set(each.name, [each])
     }
     for (const [name, files] of unused) {
       const first = files[0] as (typeof files)[number]

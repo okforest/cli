@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { readTree, readTreeFiles } from "../src/node.js"
+import { readOutline, readTree, readTreeFiles } from "../src/node.js"
 
 describe("readTree", () => {
   let root: string
@@ -52,6 +52,33 @@ describe("readTree", () => {
     expect(tree.types.map((t) => t.name)).toEqual(["Table"])
     expect(tree.concepts.map((c) => c.id)).toEqual(["tables/orders"])
     expect(tree.concept("tables/orders")?.links[0]).toMatchObject({ exists: true })
+  })
+
+  it("reads the outline parseTree would work out, without the pages", async () => {
+    const { read, ...outline } = await readOutline(root)
+    const tree = await readTree(root)
+    expect(outline).toMatchObject({
+      files: tree.files,
+      markdown: ["index.md", "tables/orders.md"],
+      ignored: tree.ignored,
+      okfVersion: "0.2",
+      settings: { name: "Sales" },
+    })
+    expect(outline.types.map((t) => t.name)).toEqual(["Table"])
+    expect(read("tables/orders.md", "---\ntype: Table\n---\n").kind).toBe("concept")
+  })
+
+  it("gives each of many files its own text, in order", async () => {
+    const many = await mkdtemp(join(tmpdir(), "okf-many-"))
+    const names = Array.from({ length: 100 }, (_, i) => `p${String(i).padStart(3, "0")}.md`)
+    try {
+      await Promise.all(names.map((name) => writeFile(join(many, name), `# ${name}\n`)))
+      expect(await readTreeFiles(many)).toEqual(
+        names.map((path) => ({ path, text: `# ${path}\n` })),
+      )
+    } finally {
+      await rm(many, { recursive: true, force: true })
+    }
   })
 
   it("rejects a missing directory", async () => {

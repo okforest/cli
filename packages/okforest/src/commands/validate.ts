@@ -50,7 +50,9 @@ export function toText(result: ValidationResult, io: Io): string {
   const out: string[] = []
   const byFile = new Map<string, Finding[]>()
   for (const finding of result.findings) {
-    byFile.set(finding.file, [...(byFile.get(finding.file) ?? []), finding])
+    const findings = byFile.get(finding.file)
+    if (findings) findings.push(finding)
+    else byFile.set(finding.file, [finding])
   }
   for (const [file, findings] of byFile) {
     out.push(paint(io, "underline", file))
