@@ -1,5 +1,56 @@
 # @okforest/okf
 
+## 0.24.0
+
+### Minor Changes
+
+- 67f5576: Large trees are faster:
+  
+  - `okforest new` parses the tree once, not twice: 1.4 seconds rather than 2.6 on a tree of 2,600 concepts.
+  - Files are read 32 at a time rather than one by one.
+  - `okf/index-entries` looks through the tree's files only for an index that lists nothing. It took 1.5 seconds on a tree of 48,000 files with 9,600 indexes.
+  - `@okforest/okf/node` exports `readOutline`, which reads a tree's outline (its files, settings, type schemas, and templates) reading no page but the root `index.md`.
+- a9ef102: A tree can change the rules it's checked by, with `rules` in `.okforest/settings.yaml`:
+  
+  ```yaml
+  rules:
+    okforest/similar-tag: off
+    okforest/placeholder: error
+    okf/broken-link:
+      allow:
+        - "../../apps/**"
+  ```
+  
+  - Each rule can be `off`, `info`, `warning`, or `error`. What OKF requires is always an error, and the two rules that check the settings can't be off.
+  - `okf/broken-link` takes `allow`: globs for links that are broken on purpose, matched against the link.
+  - A mistake in `rules` is reported, with the nearest match, and that entry is ignored.
+  - `okforest validate` ends with how many rules the tree relaxes. `--format json` and `ValidationResult` list every rule it changes, in `adjusted`.
+  
+  In `@okforest/validate`, `validate` and `treeChecker` read the setting from the tree. A caller's own `severity` comes before it.
+  
+  `globMatcher`, new in `@okforest/okf`, replaces `globToRegExp`, which is removed (`globMatcher(glob)(path)` instead of `globToRegExp(glob).test(path)`): some globs made a regular expression that took exponential time. `ignore` uses it too, so a settings file can't hang validation. A YAML value that contains itself no longer crashes it either.
+  
+  `okf/broken-link` now reads a path in the front matter as it reads a link: `resource: my%20file.md` finds `my file.md`.
+
+### Patch Changes
+
+- 544c34a: Fixes from a review of the code:
+  
+  - A timestamp without its seconds (`2026-06-30T14:00Z`), or without a colon in its offset (`+0000`), passed `okf/datetime` but wasn't read, so its page showed as unverified or stale. It's read now, as is a leap second. OKF 0.3 doesn't allow the shorter forms, so a 0.3 tree that has them now gets an `okf/datetime` error. Under 0.2 they're still fine.
+  - `okforest types init` no longer crashes when two types share a file's name (`Foo` and `foo`), or when `--type` names one twice.
+  - `okf/broken-link` leaves addresses such as `//cdn.acme.example/spec.pdf` in the front matter alone.
+  - `okforest init` says so when its path is a file, or a folder it can't read.
+  - `okforest new` writes an index entry that works when a title or description has line breaks, or a file or folder name has spaces or parentheses.
+- 54f86cd: Files that crashed OKForest, or took it seconds to read, no longer do:
+  
+  - Front matter or settings with an alias YAML can't read, such as `title: *Important*` or a few lines of aliases that expand to millions of values, crashed every command. It's an error now, where it's written.
+  - A `status` or `stale_after` that's a mapping with a `toString` key crashed every command.
+  - `okforest/type-schema` reports a `$ref` whose path runs back through itself, a `$ref` to something the schema doesn't hold (`#/toString`), and a schema too deep to check. The first and last crashed it. It also finds `$anchor`s faster in a schema that refers to them thousands of times.
+  - Markdown nested thousands deep no longer crashes the parser.
+  - `okforest/placeholder` reads a long line in time proportional to its length. A tag with 2,500 spaces took 3 seconds. It and `okforest/wikilink` also find where each one is faster in a long paragraph with thousands.
+  - `okforest inventory` and the rules that look for near-duplicate types and tags compare long or numerous ones faster. Two tags of 20,000 characters took 5 seconds.
+  - `okforest new` refuses a path on another Windows drive (`C:/notes.md`), and any file or folder whose name starts with a dot, which OKF leaves out of the tree.
+
 ## 0.23.0
 
 No changes in this release.
