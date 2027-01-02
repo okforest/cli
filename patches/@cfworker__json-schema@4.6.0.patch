@@ -12,32 +12,86 @@ index c473fd79dbc4043797b178d6a90a9fe751d6d90c..2fe587e84a74d6b649ab0b79fdafc5f7
  const JSON_POINTER = /^(?:\/(?:[^~/]|~0|~1)*)*$/;
  const JSON_POINTER_URI_FRAGMENT = /^#(?:\/(?:[a-z0-9_\-.!$&'()*+,;:=@]|%[0-9a-f]{2}|~0|~1)*)*$/i;
 diff --git a/dist/commonjs/types.d.ts b/dist/commonjs/types.d.ts
-index 2491a9b19dceefb7d48aee1005ca0848bf5ca1cd..ba6bf07a524a0ec3ec5acea599842cc21963475c 100644
+index 2491a9b19dceefb7d48aee1005ca0848bf5ca1cd..fb67fb9684e99aa5bfa18d8087c25d9136daad04 100644
 --- a/dist/commonjs/types.d.ts
 +++ b/dist/commonjs/types.d.ts
-@@ -3,6 +3,7 @@ export interface ValidationOptions {
+@@ -3,6 +3,8 @@ export interface ValidationOptions {
      draft?: SchemaDraft;
      shortCircuit?: boolean;
      formatAssertions?: boolean;
 +    regExp?: (pattern: string) => { test(input: string): boolean };
++    maxSteps?: number;
  }
  export declare const enum OutputFormat {
      Flag = 1,
 diff --git a/dist/commonjs/validate.js b/dist/commonjs/validate.js
-index baf8b549e77c5ddd3fba889019c1c8db26429aa6..ecfd93a520f7c3798c19dc074fd516092c2e399e 100644
+index baf8b549e77c5ddd3fba889019c1c8db26429aa6..a0aafaa32d4fa83257431511452976b673689bd1 100644
 --- a/dist/commonjs/validate.js
 +++ b/dist/commonjs/validate.js
-@@ -55,7 +55,8 @@ function resolveOptions(schema, lookup, draftOrOptions, shortCircuit) {
+@@ -42,7 +42,8 @@ function isMultipleOf(instance, divisor) {
+ }
+ function validate(instance, schema, draftOrOptions, lookup = (0, dereference_js_1.dereference)(schema), shortCircuit = true, recursiveAnchor, instanceLocation, schemaLocation, evaluated, dynamicScope) {
+     const options = resolveOptions(schema, lookup, draftOrOptions, shortCircuit);
+-    return evaluate(instance, schema, options.draft, lookup, options, recursiveAnchor, instanceLocation, schemaLocation, evaluated, dynamicScope);
++    const runOptions = options.maxSteps !== undefined ? { ...options, _steps: 0 } : options;
++    return evaluate(instance, schema, options.draft, lookup, runOptions, recursiveAnchor, instanceLocation, schemaLocation, evaluated, dynamicScope);
+ }
+ function resolveOptions(schema, lookup, draftOrOptions, shortCircuit) {
+     const options = typeof draftOrOptions === 'object' ? draftOrOptions : undefined;
+@@ -55,10 +56,15 @@ function resolveOptions(schema, lookup, draftOrOptions, shortCircuit) {
          shortCircuit: options?.shortCircuit ?? shortCircuit,
          formatVocabulary: options?.formatAssertions === false
              ? vocabulary_js_1.Vocabulary.FormatAssertion
 -            : vocabulary_js_1.Vocabulary.Format
 +            : vocabulary_js_1.Vocabulary.Format,
-+        regExp: options?.regExp
++        regExp: options?.regExp,
++        maxSteps: options?.maxSteps
      };
  }
  function evaluate(instance, schema, draft, lookup, options, recursiveAnchor = null, instanceLocation = '#', schemaLocation = '#', evaluated = Object.create(null), dynamicScope = []) {
-@@ -593,7 +594,7 @@ function evaluate(instance, schema, draft, lookup, options, recursiveAnchor = nu
++    if (options.maxSteps !== undefined && ++options._steps > options.maxSteps) {
++        throw new Error(`Schema evaluation exceeded ${options.maxSteps.toLocaleString('en-US')} steps.`);
++    }
+     if (schema === true) {
+         return { valid: true, errors: [] };
+     }
+@@ -272,7 +278,7 @@ function evaluate(instance, schema, draft, lookup, options, recursiveAnchor = nu
+                     instanceLocation,
+                     keyword: 'const',
+                     keywordLocation: `${schemaLocation}/const`,
+-                    error: `Instance does not match ${JSON.stringify($const)}.`
++                    error: 'Instance does not match const.'
+                 });
+             }
+         }
+@@ -281,7 +287,7 @@ function evaluate(instance, schema, draft, lookup, options, recursiveAnchor = nu
+                 instanceLocation,
+                 keyword: 'const',
+                 keywordLocation: `${schemaLocation}/const`,
+-                error: `Instance does not match ${JSON.stringify($const)}.`
++                error: 'Instance does not match const.'
+             });
+         }
+     }
+@@ -292,7 +298,7 @@ function evaluate(instance, schema, draft, lookup, options, recursiveAnchor = nu
+                     instanceLocation,
+                     keyword: 'enum',
+                     keywordLocation: `${schemaLocation}/enum`,
+-                    error: `Instance does not match any of ${JSON.stringify($enum)}.`
++                    error: 'Instance does not match any enum value.'
+                 });
+             }
+         }
+@@ -301,7 +307,7 @@ function evaluate(instance, schema, draft, lookup, options, recursiveAnchor = nu
+                 instanceLocation,
+                 keyword: 'enum',
+                 keywordLocation: `${schemaLocation}/enum`,
+-                error: `Instance does not match any of ${JSON.stringify($enum)}.`
++                error: 'Instance does not match any enum value.'
+             });
+         }
+     }
+@@ -593,7 +599,7 @@ function evaluate(instance, schema, draft, lookup, options, recursiveAnchor = nu
          if (!stop && $patternProperties !== undefined) {
              const keywordLocation = `${schemaLocation}/patternProperties`;
              for (const [pattern, subSchema] of Object.entries($patternProperties)) {
@@ -46,7 +100,7 @@ index baf8b549e77c5ddd3fba889019c1c8db26429aa6..ecfd93a520f7c3798c19dc074fd51609
                  for (const key in instance) {
                      if (!regex.test(key)) {
                          continue;
-@@ -956,7 +957,7 @@ function evaluate(instance, schema, draft, lookup, options, recursiveAnchor = nu
+@@ -956,7 +962,7 @@ function evaluate(instance, schema, draft, lookup, options, recursiveAnchor = nu
                  error: `String is too long (${length} > ${$maxLength}).`
              });
          }
@@ -55,6 +109,20 @@ index baf8b549e77c5ddd3fba889019c1c8db26429aa6..ecfd93a520f7c3798c19dc074fd51609
              errors.push({
                  instanceLocation,
                  keyword: 'pattern',
+diff --git a/dist/commonjs/validator.js b/dist/commonjs/validator.js
+index 228dae733befa005c46fd53c5ab0721aae517f61..8bdde7fcedd05aa24f8ad6107670a3ef966f0361 100644
+--- a/dist/commonjs/validator.js
++++ b/dist/commonjs/validator.js
+@@ -16,7 +16,8 @@ class Validator {
+         this.draft = this.options.draft;
+     }
+     validate(instance) {
+-        return (0, validate_js_1.evaluate)(instance, this.schema, this.draft, this.lookup, this.options, null, '#', '#', undefined, this.lookup[schema_lookup_js_1.hasDynamicRef] ? [] : null);
++        const options = this.options.maxSteps !== undefined ? { ...this.options, _steps: 0 } : this.options;
++        return (0, validate_js_1.evaluate)(instance, this.schema, this.draft, this.lookup, options, null, '#', '#', undefined, this.lookup[schema_lookup_js_1.hasDynamicRef] ? [] : null);
+     }
+     addSchema(schema, id) {
+         if (id) {
 diff --git a/dist/esm/format.js b/dist/esm/format.js
 index 3c85c0908cfa87fda14c9dcbb90e1e9a44a269db..efdb6f170218be94866eef52e13780baf5099062 100644
 --- a/dist/esm/format.js
@@ -69,32 +137,86 @@ index 3c85c0908cfa87fda14c9dcbb90e1e9a44a269db..efdb6f170218be94866eef52e13780ba
  const JSON_POINTER = /^(?:\/(?:[^~/]|~0|~1)*)*$/;
  const JSON_POINTER_URI_FRAGMENT = /^#(?:\/(?:[a-z0-9_\-.!$&'()*+,;:=@]|%[0-9a-f]{2}|~0|~1)*)*$/i;
 diff --git a/dist/esm/types.d.ts b/dist/esm/types.d.ts
-index 2491a9b19dceefb7d48aee1005ca0848bf5ca1cd..ba6bf07a524a0ec3ec5acea599842cc21963475c 100644
+index 2491a9b19dceefb7d48aee1005ca0848bf5ca1cd..fb67fb9684e99aa5bfa18d8087c25d9136daad04 100644
 --- a/dist/esm/types.d.ts
 +++ b/dist/esm/types.d.ts
-@@ -3,6 +3,7 @@ export interface ValidationOptions {
+@@ -3,6 +3,8 @@ export interface ValidationOptions {
      draft?: SchemaDraft;
      shortCircuit?: boolean;
      formatAssertions?: boolean;
 +    regExp?: (pattern: string) => { test(input: string): boolean };
++    maxSteps?: number;
  }
  export declare const enum OutputFormat {
      Flag = 1,
 diff --git a/dist/esm/validate.js b/dist/esm/validate.js
-index 88bd7ddb3d10c6c918e704496779fd98924e863e..6a4d0ff090fc6e67422a63966df80f417dd45c88 100644
+index 88bd7ddb3d10c6c918e704496779fd98924e863e..3196400347d3b32e965fe5fd3bfd054ddbe2cc7a 100644
 --- a/dist/esm/validate.js
 +++ b/dist/esm/validate.js
-@@ -50,7 +50,8 @@ export function resolveOptions(schema, lookup, draftOrOptions, shortCircuit) {
+@@ -37,7 +37,8 @@ function isMultipleOf(instance, divisor) {
+ }
+ export function validate(instance, schema, draftOrOptions, lookup = dereference(schema), shortCircuit = true, recursiveAnchor, instanceLocation, schemaLocation, evaluated, dynamicScope) {
+     const options = resolveOptions(schema, lookup, draftOrOptions, shortCircuit);
+-    return evaluate(instance, schema, options.draft, lookup, options, recursiveAnchor, instanceLocation, schemaLocation, evaluated, dynamicScope);
++    const runOptions = options.maxSteps !== undefined ? { ...options, _steps: 0 } : options;
++    return evaluate(instance, schema, options.draft, lookup, runOptions, recursiveAnchor, instanceLocation, schemaLocation, evaluated, dynamicScope);
+ }
+ export function resolveOptions(schema, lookup, draftOrOptions, shortCircuit) {
+     const options = typeof draftOrOptions === 'object' ? draftOrOptions : undefined;
+@@ -50,10 +51,15 @@ export function resolveOptions(schema, lookup, draftOrOptions, shortCircuit) {
          shortCircuit: options?.shortCircuit ?? shortCircuit,
          formatVocabulary: options?.formatAssertions === false
              ? Vocabulary.FormatAssertion
 -            : Vocabulary.Format
 +            : Vocabulary.Format,
-+        regExp: options?.regExp
++        regExp: options?.regExp,
++        maxSteps: options?.maxSteps
      };
  }
  export function evaluate(instance, schema, draft, lookup, options, recursiveAnchor = null, instanceLocation = '#', schemaLocation = '#', evaluated = Object.create(null), dynamicScope = []) {
-@@ -588,7 +589,7 @@ export function evaluate(instance, schema, draft, lookup, options, recursiveAnch
++    if (options.maxSteps !== undefined && ++options._steps > options.maxSteps) {
++        throw new Error(`Schema evaluation exceeded ${options.maxSteps.toLocaleString('en-US')} steps.`);
++    }
+     if (schema === true) {
+         return { valid: true, errors: [] };
+     }
+@@ -267,7 +273,7 @@ export function evaluate(instance, schema, draft, lookup, options, recursiveAnch
+                     instanceLocation,
+                     keyword: 'const',
+                     keywordLocation: `${schemaLocation}/const`,
+-                    error: `Instance does not match ${JSON.stringify($const)}.`
++                    error: 'Instance does not match const.'
+                 });
+             }
+         }
+@@ -276,7 +282,7 @@ export function evaluate(instance, schema, draft, lookup, options, recursiveAnch
+                 instanceLocation,
+                 keyword: 'const',
+                 keywordLocation: `${schemaLocation}/const`,
+-                error: `Instance does not match ${JSON.stringify($const)}.`
++                error: 'Instance does not match const.'
+             });
+         }
+     }
+@@ -287,7 +293,7 @@ export function evaluate(instance, schema, draft, lookup, options, recursiveAnch
+                     instanceLocation,
+                     keyword: 'enum',
+                     keywordLocation: `${schemaLocation}/enum`,
+-                    error: `Instance does not match any of ${JSON.stringify($enum)}.`
++                    error: 'Instance does not match any enum value.'
+                 });
+             }
+         }
+@@ -296,7 +302,7 @@ export function evaluate(instance, schema, draft, lookup, options, recursiveAnch
+                 instanceLocation,
+                 keyword: 'enum',
+                 keywordLocation: `${schemaLocation}/enum`,
+-                error: `Instance does not match any of ${JSON.stringify($enum)}.`
++                error: 'Instance does not match any enum value.'
+             });
+         }
+     }
+@@ -588,7 +594,7 @@ export function evaluate(instance, schema, draft, lookup, options, recursiveAnch
          if (!stop && $patternProperties !== undefined) {
              const keywordLocation = `${schemaLocation}/patternProperties`;
              for (const [pattern, subSchema] of Object.entries($patternProperties)) {
@@ -103,7 +225,7 @@ index 88bd7ddb3d10c6c918e704496779fd98924e863e..6a4d0ff090fc6e67422a63966df80f41
                  for (const key in instance) {
                      if (!regex.test(key)) {
                          continue;
-@@ -951,7 +952,7 @@ export function evaluate(instance, schema, draft, lookup, options, recursiveAnch
+@@ -951,7 +957,7 @@ export function evaluate(instance, schema, draft, lookup, options, recursiveAnch
                  error: `String is too long (${length} > ${$maxLength}).`
              });
          }
@@ -112,3 +234,17 @@ index 88bd7ddb3d10c6c918e704496779fd98924e863e..6a4d0ff090fc6e67422a63966df80f41
              errors.push({
                  instanceLocation,
                  keyword: 'pattern',
+diff --git a/dist/esm/validator.js b/dist/esm/validator.js
+index 22bf34053ce57c99fcfd4a4428b7c4a8e1130a69..ed067aa3bdd7cb6a0f99208dcb1fe65edfd8293a 100644
+--- a/dist/esm/validator.js
++++ b/dist/esm/validator.js
+@@ -13,7 +13,8 @@ export class Validator {
+         this.draft = this.options.draft;
+     }
+     validate(instance) {
+-        return evaluate(instance, this.schema, this.draft, this.lookup, this.options, null, '#', '#', undefined, this.lookup[hasDynamicRef] ? [] : null);
++        const options = this.options.maxSteps !== undefined ? { ...this.options, _steps: 0 } : this.options;
++        return evaluate(instance, this.schema, this.draft, this.lookup, options, null, '#', '#', undefined, this.lookup[hasDynamicRef] ? [] : null);
+     }
+     addSchema(schema, id) {
+         if (id) {

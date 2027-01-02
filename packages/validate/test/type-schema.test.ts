@@ -196,6 +196,17 @@ describe("okforest/type-schema", () => {
     expect(performance.now() - start).toBeLessThan(1_000)
   })
 
+  it("stops a doubled $ref allOf chain instead of hanging (#131)", async () => {
+    const $defs: Record<string, object> = { d25: {} }
+    for (let i = 0; i < 25; i++) {
+      $defs[`d${i}`] = { allOf: [{ $ref: `#/$defs/d${i + 1}` }, { $ref: `#/$defs/d${i + 1}` }] }
+    }
+    const schema = { title: "Note", $defs, $ref: "#/$defs/d0" }
+    expect(await check(schema)).toEqual([
+      `note.md:2:1 error ${RULE} ${SCHEMA} can't check this concept: Schema evaluation exceeded 100,000 steps.`,
+    ])
+  })
+
   it("asks for a title that is text", async () => {
     expect(await check({ title: 3 })).toEqual([
       `${SCHEMA}:2:3 error ${RULE} A type schema needs a \`title\`: the type it's for, as concepts write it in \`type\`.`,

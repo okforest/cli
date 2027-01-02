@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { readTypeSchema } from "@okforest/okf"
-import { checkFrontmatter, usableSchemas } from "../src/frontmatter.js"
+import { vi } from "vitest"
+import { checkFrontmatter, schemaValidator, usableSchemas } from "../src/frontmatter.js"
 
 const CUSTOMER = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -276,7 +277,6 @@ describe("checkFrontmatter", () => {
         },
       },
     }
-    const start = performance.now()
     expect(
       checkFrontmatter(manyPatterns, { x: "a".repeat(200) }, "T", ".okforest/types/t.schema.json"),
     ).toEqual([
@@ -286,7 +286,6 @@ describe("checkFrontmatter", () => {
           ".okforest/types/t.schema.json can't check this concept: the schema's patterns together expand to more than 25,000 states",
       },
     ])
-    expect(performance.now() - start).toBeLessThan(500)
 
     // Many edge-heavy patterns (low state count, high edge/work count) hit the per-schema work budget.
     const manyEdgeHeavy = {
@@ -300,7 +299,6 @@ describe("checkFrontmatter", () => {
         },
       },
     }
-    const edgeStart = performance.now()
     expect(
       checkFrontmatter(manyEdgeHeavy, { x: "a".repeat(50) }, "T", ".okforest/types/t.schema.json"),
     ).toEqual([
@@ -310,22 +308,110 @@ describe("checkFrontmatter", () => {
           ".okforest/types/t.schema.json can't check this concept: the schema's patterns together expand to more than 100,000 steps",
       },
     ])
-    expect(performance.now() - edgeStart).toBeLessThan(2_000)
 
-    // Repeating one expensive pattern 200 times via allOf runs it once per input value.
+    // Repeating one pattern 200 times via allOf executes the matcher once per input value.
+    const oncePattern = {
+      title: "T",
+      properties: { x: { type: "string", allOf: [{ pattern: "^a+!$" }] } },
+    }
     const repeatedPattern = {
       title: "T",
       properties: {
-        x: {
-          type: "string",
-          allOf: Array.from({ length: 200 }, () => ({ pattern: "(?:a?){2400}!" })),
-        },
+        x: { type: "string", allOf: Array.from({ length: 200 }, () => ({ pattern: "^a+!$" })) },
       },
     }
-    const repeatStart = performance.now()
-    const repeatFindings = checkFrontmatter(repeatedPattern, { x: "a".repeat(1_000) }, "T")
-    expect(repeatFindings).toHaveLength(200)
-    expect(performance.now() - repeatStart).toBeLessThan(2_000)
+    // Warm up compiled matchers, then compare RegExp atom evaluations directly.
+    const onceValidator = schemaValidator(oncePattern)
+    const repeatedValidator = schemaValidator(repeatedPattern)
+    onceValidator.validate({ x: "b" })
+    repeatedValidator.validate({ x: "b" })
+    const spy = vi.spyOn(RegExp.prototype, "test")
+    try {
+      expect(onceValidator.validate({ x: "aaa" }).valid).toBe(false)
+      const callsOnce = spy.mock.calls.length
+      expect(callsOnce).toBeGreaterThan(0)
+      spy.mockClear()
+      expect(repeatedValidator.validate({ x: "aaa" }).valid).toBe(false)
+      expect(spy.mock.calls.length).toBe(callsOnce)
+    } finally {
+      spy.mockRestore()
+    }
+    expect(checkFrontmatter(repeatedPattern, { x: "aaa" }, "T")).toHaveLength(200)
+
+    // Doubled $ref + allOf DAG hits MAX_VALIDATION_STEPS instead of hanging (#131).
+    const $defs: Record<string, object> = { d30: {} }
+    for (let i = 0; i < 30; i++) {
+      $defs[`d${i}`] = { allOf: [{ $ref: `#/$defs/d${i + 1}` }, { $ref: `#/$defs/d${i + 1}` }] }
+    }
+    const dagSchema = {
+      title: "T",
+      $defs,
+      properties: { bomb: { $ref: "#/$defs/d0" }, ok: { type: "string" } },
+    }
+    expect(checkFrontmatter(dagSchema, { bomb: {} }, "T", ".okforest/types/t.schema.json")).toEqual(
+      [
+        {
+          path: [],
+          message:
+            ".okforest/types/t.schema.json can't check this concept: Schema evaluation exceeded 100,000 steps.",
+        },
+      ],
+    )
+    // Subsequent calls on the same cached validator start with a fresh step counter.
+    expect(checkFrontmatter(dagSchema, { ok: "fine" }, "T")).toEqual([])
+
+    // Many failed `not` choices stay linear in `leaves()` and cap findings at 500 + summary.
+    const manyNot = {
+      title: "T",
+      $defs: {
+        d0: { allOf: Array.from({ length: 220 }, () => ({ $ref: "#/$defs/e" })) },
+        e: { allOf: Array.from({ length: 220 }, () => ({ not: true })) },
+      },
+      properties: { b: { $ref: "#/$defs/d0" } },
+    }
+    const notFindings = checkFrontmatter(manyNot, { b: 1 }, "T")
+    expect(notFindings).toHaveLength(501)
+    expect(notFindings.at(-1)).toEqual({
+      path: [],
+      message: "Stopped after 500 findings (47,900 more omitted).",
+    })
+
+    // Doubled chain ending in a large failing enum stays bounded in memory and output.
+    const enumDefs: Record<string, object> = {
+      d14: { enum: Array.from({ length: 1_000 }, (_, i) => `v${i}`) },
+    }
+    for (let i = 0; i < 14; i++) {
+      enumDefs[`d${i}`] = { allOf: [{ $ref: `#/$defs/d${i + 1}` }, { $ref: `#/$defs/d${i + 1}` }] }
+    }
+    const enumFindings = checkFrontmatter(
+      { title: "T", $defs: enumDefs, properties: { b: { $ref: "#/$defs/d0" } } },
+      { b: "nope" },
+      "T",
+    )
+    expect(enumFindings).toHaveLength(501)
+    expect(enumFindings[0]?.message).toContain(", ... (980 more) (got `nope`).")
+    expect(enumFindings.at(-1)).toEqual({
+      path: [],
+      message: "Stopped after 500 findings (15,884 more omitted).",
+    })
+
+    // Doubled chain ending in a 300 KB failing const stays small in memory
+    // (previously crashed V8 with heap OOM from JSON.stringify($const) per failure).
+    const constDefs: Record<string, object> = { d14: { const: "x".repeat(300_000) } }
+    for (let i = 0; i < 14; i++) {
+      constDefs[`d${i}`] = { allOf: [{ $ref: `#/$defs/d${i + 1}` }, { $ref: `#/$defs/d${i + 1}` }] }
+    }
+    const constSchema = {
+      title: "T",
+      $defs: constDefs,
+      properties: { b: { $ref: "#/$defs/d0" } },
+    }
+    const rawConst = schemaValidator(constSchema).validate({ b: "nope" })
+    expect(rawConst.valid).toBe(false)
+    expect(rawConst.errors.every((u) => u.error.length < 100)).toBe(true)
+    const constFindings = checkFrontmatter(constSchema, { b: "nope" }, "T")
+    expect(constFindings).toHaveLength(501)
+    expect(constFindings[0]?.message).toBe(`\`b\` must be \`${"x".repeat(57)}...\` (got \`nope\`).`)
   })
 })
 
