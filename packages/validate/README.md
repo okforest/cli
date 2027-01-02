@@ -85,7 +85,8 @@ and mark what was there already. Use the change's settings, type schemas, and
 templates for both, so that raising a rule doesn't make old findings new:
 
 ```ts
-import { markExisting } from "@okforest/validate"
+import { parseTree } from "@okforest/okf"
+import { markExisting, validate } from "@okforest/validate"
 
 const now = new Date()
 const before = await validate(parseTree(filesBefore), { now })

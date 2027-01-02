@@ -55,13 +55,40 @@ describe("markExisting", () => {
     ])
   })
 
+  it("finds everything on a new file new, though a renamed one was there", async () => {
+    const before = { "index.md": index, "a.md": broken }
+    const after = { "index.md": index, "a.md": broken, "b.md": broken }
+    const renamed = new Map([["b.md", "a.md"]])
+    expect(await changed(before, after, renamed)).toEqual([
+      "new a.md okf/broken-link",
+      "old b.md okf/broken-link",
+    ])
+    // Two that swapped places each have the other's.
+    const other = concept("", "[Lost](lost.md)")
+    const swap = new Map([...renamed, ["a.md", "b.md"]])
+    expect(await changed({ ...before, "b.md": other }, { ...after, "a.md": other }, swap)).toEqual([
+      "old a.md okf/broken-link",
+      "old b.md okf/broken-link",
+    ])
+  })
+
+  it("knows a broken link in a file moved to another folder, and one the move breaks", async () => {
+    const page = concept("", "[Gone](gone.md)\n\n[B](b.md)")
+    const before = { "index.md": index, "a.md": concept(), "x/a.md": page, "x/b.md": concept() }
+    const { "x/a.md": _, ...rest } = before
+    const found = await changed(
+      before,
+      { ...rest, "y/a.md": page },
+      new Map([["y/a.md", "x/a.md"]]),
+    )
+    expect(found).toEqual(["old y/a.md okf/broken-link", "new y/a.md okf/broken-link"])
+  })
+
   it("looks past how many concepts use a type or tag, which any page changes", async () => {
     const page = (type: string) => `---\ntype: ${type}\ntitle: T\ndescription: D.\n---\n`
     const before = {
       "index.md": index,
       "a.md": page("Metrc"),
-      "b.md": page("Metric"),
-      "c.md": page("Metric"),
       "m.md": page("Policy"),
       ".okforest/types/metric.schema.json": '{ "title": "Metric", "type": "object" }',
     }
@@ -95,12 +122,45 @@ describe("markExisting", () => {
         `sources:\n${at.map((d, i) => `  - id: s${i}\n    resource: https://acme.example/${i}\n    last_modified: ${d}`).join("\n")}`,
       )
     const good = "2026-01-01T00:00:00Z"
-    expect(
-      await changed(
-        { "index.md": index, "a.md": sources("soon") },
-        { "index.md": index, "a.md": sources(good, "soon") },
-      ),
-    ).toEqual(["old a.md okf/datetime"])
+    const edited = (from: string, to: string, more: Files = {}) =>
+      changed(
+        { ...more, "index.md": index, "a.md": from },
+        { ...more, "index.md": index, "a.md": to },
+      )
+    expect(await edited(sources("soon"), sources(good, "soon"))).toEqual(["old a.md okf/datetime"])
+
+    // One check is a mapping, and two are a list.
+    const one = concept("verified: { by: human:ada, at: soon }")
+    const two = concept(
+      `verified:\n  - { by: human:ada, at: soon }\n  - { by: human:bo, at: ${good} }`,
+    )
+    expect(await edited(one, two)).toEqual(["old a.md okf/datetime"])
+
+    const regions = (list: string) => concept(`x-regions: [${list}]`)
+    const unique = {
+      ".okforest/types/note.schema.json":
+        '{ "title": "Note", "type": "object", "properties": { "x-regions": { "uniqueItems": true } } }',
+    }
+    expect(await edited(regions("us, us"), regions("eu, us, us"), unique)).toEqual([
+      "old a.md okforest/type-schema",
+    ])
+  })
+
+  it("looks past a page's other sources, but not past what a page itself says", async () => {
+    const cited = (...ids: string[]) =>
+      concept(
+        `sources:\n${ids.map((id) => `  - id: ${id}\n    resource: https://acme.example/${id}`).join("\n")}`,
+        `${ids.map((id) => `One.[^${id}]`).join(" ")} Two.[^missing]\n\n[^missing]: A note.`,
+      )
+    const only = (found: string[]) => found.filter((line) => line.includes("footnote-source"))
+    const from = { "index.md": index, "a.md": cited("s1") }
+    expect(only(await changed(from, { ...from, "a.md": cited("s1", "s2") }))).toEqual([
+      "old a.md okf/footnote-source",
+    ])
+    const holder = (text: string) => ({ "index.md": index, "a.md": concept("", `{{${text}}}`) })
+    expect(await changed(holder("1 concept"), holder("2 concepts"))).toEqual([
+      "new a.md okforest/placeholder",
+    ])
   })
 
   it("leaves what it was given as it was, and says so in a report", () => {
