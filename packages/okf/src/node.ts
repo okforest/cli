@@ -23,14 +23,11 @@ export async function readTree(root: string): Promise<Tree> {
 
 /**
  * Read a tree's outline from disk with {@link outlineTree}: its files, settings,
- * type schemas, and templates, without reading or parsing its pages.
+ * type schemas, and templates. The only page it reads is the root `index.md`,
+ * for its `okf_version`.
  */
 export async function readOutline(root: string): Promise<TreeOutline> {
-  const paths = await listFiles(root)
-  const wanted = paths.filter(
-    (path) => path === SETTINGS_PATH || path === "index.md" || isTypeFilePath(path),
-  )
-  const texts = await readTexts(root, wanted)
+  const { paths, texts } = await readSome(root, (path) => path === "index.md")
   const typeTexts = new Map([...texts].filter(([path]) => isTypeFilePath(path)))
   return outlineTree(paths, texts.get(SETTINGS_PATH), typeTexts, {
     okfVersion: declaredOkfVersion(texts.get("index.md")),
@@ -39,17 +36,31 @@ export async function readOutline(root: string): Promise<TreeOutline> {
 
 /** The files {@link readTree} would hand to `parseTree`. */
 export async function readTreeFiles(root: string): Promise<TreeFile[]> {
-  const paths = await listFiles(root)
-  const settings = await readTexts(root, paths.includes(SETTINGS_PATH) ? [SETTINGS_PATH] : [])
-  const isIgnored = ignoreMatcher(readSettings(settings.get(SETTINGS_PATH))?.ignore ?? [])
-  const wanted = paths.filter(
-    (path) => isTypeFilePath(path) || (path.endsWith(".md") && !isIgnored(path)),
-  )
-  const texts = new Map([...settings, ...(await readTexts(root, wanted))])
+  const { paths, texts } = await readSome(root, () => true)
   return paths.map((path) => {
     const text = texts.get(path)
     return text === undefined ? { path } : { path, text }
   })
+}
+
+/** Every file's path, and the texts of the settings, the type files, and the
+ * markdown files that `wanted` picks and the settings don't ignore. */
+async function readSome(
+  root: string,
+  wanted: (path: string) => boolean,
+): Promise<{ paths: string[]; texts: Map<string, string> }> {
+  const paths = await listFiles(root)
+  const texts = new Map<string, string>()
+  if (paths.includes(SETTINGS_PATH)) await readInto(texts, root, [SETTINGS_PATH])
+  const isIgnored = ignoreMatcher(readSettings(texts.get(SETTINGS_PATH))?.ignore ?? [])
+  await readInto(
+    texts,
+    root,
+    paths.filter(
+      (path) => isTypeFilePath(path) || (path.endsWith(".md") && wanted(path) && !isIgnored(path)),
+    ),
+  )
+  return { paths, texts }
 }
 
 /** Every file's path under `root`, a folder at a time in name order, without `.git/`. */
@@ -74,8 +85,11 @@ async function listFiles(root: string): Promise<string[]> {
 /** How many files are read at once: few enough never to run out of handles. */
 const AT_ONCE = 32
 
-async function readTexts(root: string, paths: readonly string[]): Promise<Map<string, string>> {
-  const texts = new Map<string, string>()
+async function readInto(
+  texts: Map<string, string>,
+  root: string,
+  paths: readonly string[],
+): Promise<void> {
   for (let i = 0; i < paths.length; i += AT_ONCE) {
     const batch = paths.slice(i, i + AT_ONCE)
     const read = await Promise.all(batch.map((path) => readFile(join(root, path), "utf8")))
@@ -83,5 +97,4 @@ async function readTexts(root: string, paths: readonly string[]): Promise<Map<st
       texts.set(path, read[j] as string)
     })
   }
-  return texts
 }
