@@ -9,8 +9,8 @@ catalog:
   "@biomejs/biome": 2.6.12
   # Exact while patched (`patches/@cfworker__json-schema@4.6.0.patch`) and
   # bundled into `@okforest/validate`; restore a range and runtime dependency
-  # once upstream ships the `regExp` option (cfworker/cfworker#413) and linear
-  # `url` format (cfworker/cfworker#412).
+  # once upstream ships the `regExp` option (cfworker/cfworker#413), linear
+  # `url` format (cfworker/cfworker#412), and step cap (cfworker/cfworker#415).
   "@cfworker/json-schema": 4.6.0
   "@changesets/cli": ^3.2.0
   # Optional peers of @okforest/validate (diagram syntax checks); dev-only here.

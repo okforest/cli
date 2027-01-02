@@ -11,6 +11,17 @@ export const MAX_SCHEMA_STATES = 25_000
  * schema, capping total edges on schemas with many edge-heavy patterns. */
 export const MAX_SCHEMA_WORK = 4 * MAX_SCHEMA_STATES
 
+/** Maximum subschema evaluations in a single frontmatter validation, stopping
+ * exponential `$ref` + `allOf`/`anyOf`/`oneOf` DAGs from hanging (#131). */
+export const MAX_VALIDATION_STEPS = 100_000
+
+/** Maximum findings reported for one concept's frontmatter, so a schema that
+ * multiplies failures can't flood memory or output. */
+export const MAX_FINDINGS = 500
+
+/** Maximum `enum` values listed in one finding message before summarizing the rest. */
+const MAX_ENUM_SHOWN = 20
+
 /**
  * A concept's frontmatter checked against its type's JSON Schema
  * (`.okforest/types/<type>.schema.json`), as `okforest/type-schema` checks
@@ -354,6 +365,7 @@ export function schemaValidator(schema: Record<string, unknown>): Validator {
   const validator = new Validator(schema, {
     draft,
     shortCircuit: false,
+    maxSteps: MAX_VALIDATION_STEPS,
     regExp(pattern) {
       if (typeof pattern !== "string") {
         throw new TypeError(`pattern must be a string (got ${describeType(pattern)})`)
@@ -445,14 +457,17 @@ function findingsOf(
   frontmatter: Record<string, unknown>,
   type: string,
 ): FrontmatterFinding[] {
-  return leaves(units).map((unit) => {
+  const all = leaves(units)
+  const shown = all.length > MAX_FINDINGS ? all.slice(0, MAX_FINDINGS) : all
+  const enumLists = new Map<unknown, string>()
+  const findings: FrontmatterFinding[] = shown.map((unit) => {
     const at = keyPath(unit.instanceLocation)
     // By its keys alone: a `$ref` in frontmatter is a key like any other.
     const value = at.reduce<unknown>(
       (held, key) => (held as Record<string | number, unknown> | undefined)?.[key],
       frontmatter,
     )
-    const message = explain(unit, at, value, type, schema)
+    const message = explain(unit, at, value, type, schema, enumLists)
     if (unit.keyword === "required") {
       return { path: [...at, propertyOf(unit.error)], message, missing: true }
     }
@@ -461,6 +476,13 @@ function findingsOf(
       message,
     }
   })
+  if (all.length > MAX_FINDINGS) {
+    findings.push({
+      path: [],
+      message: `Stopped after ${MAX_FINDINGS} findings (${(all.length - MAX_FINDINGS).toLocaleString("en-US")} more omitted).`,
+    })
+  }
+  return findings
 }
 
 export const NOWHERE = Symbol("nowhere")
@@ -543,9 +565,18 @@ const SUMMARIES: readonly string[] = [
  * schema"). A failed `anyOf` or `oneOf` is one failure, not one per choice.
  */
 function leaves(units: readonly OutputUnit[]): OutputUnit[] {
-  const choices = units
-    .filter((u) => ["anyOf", "oneOf", "not"].includes(u.keyword))
-    .map((u) => `${u.keywordLocation}/`)
+  const choices = new Set(
+    units
+      .filter((u) => ["anyOf", "oneOf", "not"].includes(u.keyword))
+      .map((u) => u.keywordLocation),
+  )
+  const underChoice = (location: string): boolean => {
+    if (choices.size === 0) return false
+    for (let i = location.indexOf("/"); i !== -1; i = location.indexOf("/", i + 1)) {
+      if (choices.has(location.slice(0, i))) return true
+    }
+    return false
+  }
   // By the keys themselves: a location escapes them, and an error doesn't.
   const at = (...path: KeyPath) => path.join("\0")
   const unknown = new Set(
@@ -556,7 +587,7 @@ function leaves(units: readonly OutputUnit[]): OutputUnit[] {
   return units.filter(
     (u) =>
       !SUMMARIES.includes(u.keyword) &&
-      !choices.some((prefix) => u.keywordLocation.startsWith(prefix)) &&
+      !underChoice(u.keywordLocation) &&
       !(u.keyword === "false" && unknown.has(at(...keyPath(u.instanceLocation)))),
   )
 }
@@ -570,6 +601,7 @@ function explain(
   value: unknown,
   type: string,
   schema: Record<string, unknown>,
+  enumLists: Map<unknown, string>,
 ): string {
   const field = path.length > 0 ? `\`${label(path)}\`` : "The frontmatter"
   const wanted = pointTo(schema, unit.keywordLocation)
@@ -580,8 +612,18 @@ function explain(
       return `\`${label([...path, propertyOf(unit.error)])}\` isn't a field of the ${type} type.`
     case "false":
       return `${field} isn't allowed in the ${type} type.`
-    case "enum":
-      return `${field} must be one of ${[wanted].flat().map(show).join(", ")} (got ${show(value)}).`
+    case "enum": {
+      let list = enumLists.get(wanted)
+      if (list === undefined) {
+        const items = [wanted].flat()
+        list =
+          items.length > MAX_ENUM_SHOWN
+            ? `${items.slice(0, MAX_ENUM_SHOWN).map(show).join(", ")}, ... (${(items.length - MAX_ENUM_SHOWN).toLocaleString("en-US")} more)`
+            : items.map(show).join(", ")
+        enumLists.set(wanted, list)
+      }
+      return `${field} must be one of ${list} (got ${show(value)}).`
+    }
     case "const":
       return `${field} must be ${show(wanted)} (got ${show(value)}).`
     case "type":

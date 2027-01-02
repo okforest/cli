@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { readTypeSchema } from "@okforest/okf"
-import { checkFrontmatter, usableSchemas } from "../src/frontmatter.js"
+import { checkFrontmatter, schemaValidator, usableSchemas } from "../src/frontmatter.js"
 
 const CUSTOMER = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -326,6 +326,89 @@ describe("checkFrontmatter", () => {
     const repeatFindings = checkFrontmatter(repeatedPattern, { x: "a".repeat(1_000) }, "T")
     expect(repeatFindings).toHaveLength(200)
     expect(performance.now() - repeatStart).toBeLessThan(2_000)
+
+    // Doubled $ref + allOf DAG hits MAX_VALIDATION_STEPS quickly instead of hanging (#131).
+    const $defs: Record<string, object> = { d30: {} }
+    for (let i = 0; i < 30; i++) {
+      $defs[`d${i}`] = { allOf: [{ $ref: `#/$defs/d${i + 1}` }, { $ref: `#/$defs/d${i + 1}` }] }
+    }
+    const dagSchema = {
+      title: "T",
+      $defs,
+      properties: { bomb: { $ref: "#/$defs/d0" }, ok: { type: "string" } },
+    }
+    const dagStart = performance.now()
+    expect(checkFrontmatter(dagSchema, { bomb: {} }, "T", ".okforest/types/t.schema.json")).toEqual(
+      [
+        {
+          path: [],
+          message:
+            ".okforest/types/t.schema.json can't check this concept: Schema evaluation exceeded 100,000 steps.",
+        },
+      ],
+    )
+    expect(performance.now() - dagStart).toBeLessThan(1_000)
+    // Subsequent calls on the same cached validator start with a fresh step counter.
+    expect(checkFrontmatter(dagSchema, { ok: "fine" }, "T")).toEqual([])
+
+    // Many failed `not` choices stay linear in `leaves()` and cap findings at 500 + summary.
+    const manyNot = {
+      title: "T",
+      $defs: {
+        d0: { allOf: Array.from({ length: 220 }, () => ({ $ref: "#/$defs/e" })) },
+        e: { allOf: Array.from({ length: 220 }, () => ({ not: true })) },
+      },
+      properties: { b: { $ref: "#/$defs/d0" } },
+    }
+    const notStart = performance.now()
+    const notFindings = checkFrontmatter(manyNot, { b: 1 }, "T")
+    expect(notFindings).toHaveLength(501)
+    expect(notFindings.at(-1)).toEqual({
+      path: [],
+      message: "Stopped after 500 findings (47,900 more omitted).",
+    })
+    expect(performance.now() - notStart).toBeLessThan(2_000)
+
+    // Doubled chain ending in a large failing enum stays bounded in memory and time.
+    const enumDefs: Record<string, object> = {
+      d14: { enum: Array.from({ length: 1_000 }, (_, i) => `v${i}`) },
+    }
+    for (let i = 0; i < 14; i++) {
+      enumDefs[`d${i}`] = { allOf: [{ $ref: `#/$defs/d${i + 1}` }, { $ref: `#/$defs/d${i + 1}` }] }
+    }
+    const enumStart = performance.now()
+    const enumFindings = checkFrontmatter(
+      { title: "T", $defs: enumDefs, properties: { b: { $ref: "#/$defs/d0" } } },
+      { b: "nope" },
+      "T",
+    )
+    expect(enumFindings).toHaveLength(501)
+    expect(enumFindings[0]?.message).toContain(", ... (980 more) (got `nope`).")
+    expect(enumFindings.at(-1)).toEqual({
+      path: [],
+      message: "Stopped after 500 findings (15,884 more omitted).",
+    })
+    expect(performance.now() - enumStart).toBeLessThan(2_000)
+
+    // Doubled chain ending in a 300 KB failing const stays small in memory and time
+    // (previously crashed V8 with heap OOM from JSON.stringify($const) per failure).
+    const constDefs: Record<string, object> = { d14: { const: "x".repeat(300_000) } }
+    for (let i = 0; i < 14; i++) {
+      constDefs[`d${i}`] = { allOf: [{ $ref: `#/$defs/d${i + 1}` }, { $ref: `#/$defs/d${i + 1}` }] }
+    }
+    const constSchema = {
+      title: "T",
+      $defs: constDefs,
+      properties: { b: { $ref: "#/$defs/d0" } },
+    }
+    const constStart = performance.now()
+    const rawConst = schemaValidator(constSchema).validate({ b: "nope" })
+    expect(rawConst.valid).toBe(false)
+    expect(rawConst.errors.every((u) => u.error.length < 100)).toBe(true)
+    const constFindings = checkFrontmatter(constSchema, { b: "nope" }, "T")
+    expect(constFindings).toHaveLength(501)
+    expect(constFindings[0]?.message).toBe(`\`b\` must be \`${"x".repeat(57)}...\` (got \`nope\`).`)
+    expect(performance.now() - constStart).toBeLessThan(2_000)
   })
 })
 

@@ -236,7 +236,7 @@ catalogs:
       version: 2.9.1
 
 patchedDependencies:
-  '@cfworker/json-schema@4.6.0': a3e0d1899f167e3cc14bb6760c6b439e706c4c1fe5c52fb58a3f036b2f5cf152
+  '@cfworker/json-schema@4.6.0': fe717b17aed9c6c85525c832db0c63190b322cd0bbaa8d2951684c76779320a5
 
 importers:
 
@@ -328,7 +328,7 @@ importers:
     devDependencies:
       '@cfworker/json-schema':
         specifier: 'catalog:'
-        version: 4.6.0(patch_hash=a3e0d1899f167e3cc14bb6760c6b439e706c4c1fe5c52fb58a3f036b2f5cf152)
+        version: 4.6.0(patch_hash=fe717b17aed9c6c85525c832db0c63190b322cd0bbaa8d2951684c76779320a5)
       '@d2lang/d2':
         specifier: 'catalog:'
         version: 0.5.1
@@ -2074,7 +2074,7 @@ snapshots:
   '@biomejs/cli-win32-x64@2.6.12':
     optional: true
 
-  '@cfworker/json-schema@4.6.0(patch_hash=a3e0d1899f167e3cc14bb6760c6b439e706c4c1fe5c52fb58a3f036b2f5cf152)': {}
+  '@cfworker/json-schema@4.6.0(patch_hash=fe717b17aed9c6c85525c832db0c63190b322cd0bbaa8d2951684c76779320a5)': {}
 
   '@changesets/apply-release-plan@8.2.0':
     dependencies:
